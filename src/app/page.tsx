@@ -50,6 +50,7 @@ import {
   saveServerSnapshot,
   ServerStateSnapshot,
   setAdminProfile,
+  provisionSccSudoers,
 } from "@/lib/tauri-bridge";
 
 
@@ -160,6 +161,9 @@ export default function CommandCenterPage() {
   const [isConnecting, setIsConnecting] = useState(false);
   const [serverStatus, setServerStatus] = useState<string>("DISCONNECTED");
   const [copiedKey, setCopiedKey] = useState(false);
+  const [sudoRequired, setSudoRequired] = useState(false);
+  const [installingSudoers, setInstallingSudoers] = useState(false);
+  const [copiedSudoCmd, setCopiedSudoCmd] = useState(false);
   const [stages, setStages] = useState<PipelineStage[]>(INITIAL_STAGES);
   const [discoveredDomains, setDiscoveredDomains] = useState<DomainSite[]>([]);
   const [auditTargetDomain, setAuditTargetDomain] = useState<DomainSite | null>(
@@ -341,6 +345,30 @@ export default function CommandCenterPage() {
     }
   };
 
+  const handleInstallSudoers = async () => {
+    if (!activeProfile) return;
+    setInstallingSudoers(true);
+    try {
+      const msg = await provisionSccSudoers({
+        host: activeProfile.host,
+        port: activeProfile.port,
+        username: activeProfile.username,
+        key_id: activeProfile.key_id,
+      });
+      appendLog("sudoers", msg, false);
+      setSudoRequired(false);
+      await handleConnect();
+    } catch (err) {
+      appendLog(
+        "sudoers-error",
+        `${err} — Run the one-line sudoers command on your server terminal first if your user currently requires a sudo password.`,
+        true
+      );
+    } finally {
+      setInstallingSudoers(false);
+    }
+  };
+
   const handleDeleteProfile = async (profile: ServerProfile) => {
     try {
       await deleteProfile(profile.id);
@@ -368,42 +396,47 @@ export default function CommandCenterPage() {
     setTimeout(() => setCopiedKey(false), 2500);
   };
 
-  const handleConnect = async () => {
-    if (!activeProfile) return;
+    const handleConnect = async () => {
+      if (!activeProfile) return;
 
-    setIsConnecting(true);
-    setServerStatus("HANDSHAKING...");
-    setStages((prev) =>
-      prev.map((s, idx) =>
-        idx === 0 ? { ...s, status: "active" } : { ...s, status: "idle" }
-      )
-    );
-
-    try {
-      const osSummary = await connectWithVaultKey({
-        host: activeProfile.host,
-        port: activeProfile.port,
-        username: activeProfile.username,
-        key_id: activeProfile.key_id,
-      });
-
-      setServerStatus(osSummary.toUpperCase());
-      await persistSnapshot(activeProfile.id, { os_summary: osSummary });
-      appendLog(
-        "verified",
-        `ONLINE: ${osSummary} (${activeProfile.username}@${activeProfile.host}:${activeProfile.port})`
-      );
+      setIsConnecting(true);
+      setServerStatus("HANDSHAKING...");
       setStages((prev) =>
-        prev.map((s, idx) => (idx === 0 ? { ...s, status: "done" } : s))
+        prev.map((s, idx) =>
+          idx === 0 ? { ...s, status: "active" } : { ...s, status: "idle" }
+        )
       );
-    } catch (err) {
-      setServerStatus("CONNECTION FAILED");
-      appendLog("ssh-error", String(err), true);
-      setStages((prev) => prev.map((s) => ({ ...s, status: "idle" })));
-    } finally {
-      setIsConnecting(false);
-    }
-  };
+
+      try {
+        const osSummary = await connectWithVaultKey({
+          host: activeProfile.host,
+          port: activeProfile.port,
+          username: activeProfile.username,
+          key_id: activeProfile.key_id,
+        });
+
+        const needsSudo = osSummary.includes("[SUDO_REQUIRED]");
+        const cleanSummary = osSummary.replace("[SUDO_REQUIRED]", "").trim();
+        setSudoRequired(needsSudo);
+        setServerStatus(cleanSummary.toUpperCase());
+        await persistSnapshot(activeProfile.id, { os_summary: cleanSummary });
+
+        appendLog(
+          "verified",
+          `ONLINE: ${cleanSummary} (${activeProfile.username}@${activeProfile.host}:${activeProfile.port})`
+        );
+        setStages((prev) =>
+          prev.map((s, idx) => (idx === 0 ? { ...s, status: "done" } : s))
+        );
+      } catch (err) {
+        setServerStatus("CONNECTION FAILED");
+        appendLog("ssh-error", String(err), true);
+        setStages((prev) => prev.map((s) => ({ ...s, status: "idle" })));
+      } finally {
+        setIsConnecting(false);
+      }
+    };
+
 
     const tabs: Array<{
     id: WorkspaceTab;
@@ -793,7 +826,7 @@ export default function CommandCenterPage() {
             )}
           </div>
 
-          {/* Active Node Key Onboarding & Connect */}
+                    {/* Active Node Key Onboarding & Connect */}
           {activeProfile && (
             <div className="rounded-xl border border-slate-800 bg-[#0b1224]/80 p-5 space-y-4">
               <div className="flex items-center justify-between">
@@ -823,8 +856,43 @@ export default function CommandCenterPage() {
                   ? "Authenticating via Vault..."
                   : `Connect to ${activeProfile.label}`}
               </button>
+
+              {sudoRequired && activeProfile.username !== "root" && (
+                <div className="rounded-lg border border-amber-500/50 bg-amber-950/30 p-3.5 space-y-2.5 font-mono text-xs">
+                  <div className="font-bold text-amber-300 uppercase">
+                    Action Required: Enable /etc/sudoers.d/scc-admin
+                  </div>
+                  <p className="text-[11px] text-slate-300 font-sans leading-relaxed">
+                    Connected as <code className="text-cyan-300">{activeProfile.username}</code>, but non-interactive <code className="text-cyan-300">sudo</code> is not enabled yet. Service controls, firewall rules, and mail configs need <code className="text-cyan-300">/etc/sudoers.d/scc-admin</code>.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={installingSudoers}
+                      onClick={handleInstallSudoers}
+                      className="flex-1 rounded bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/60 py-1.5 px-2.5 text-[11px] font-bold uppercase text-amber-200 cursor-pointer disabled:opacity-50"
+                    >
+                      {installingSudoers ? "Installing..." : "1-Click Install Sudoers"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const oneLiner = `echo "${activeProfile.username} ALL=(ALL) NOPASSWD: ALL" | sudo tee /etc/sudoers.d/scc-admin > /dev/null && sudo chmod 0440 /etc/sudoers.d/scc-admin && sudo visudo -cf /etc/sudoers.d/scc-admin`;
+                        await navigator.clipboard.writeText(oneLiner);
+                        setCopiedSudoCmd(true);
+                        appendLog("clipboard", "Copied /etc/sudoers.d/scc-admin one-line setup command.");
+                        setTimeout(() => setCopiedSudoCmd(false), 2500);
+                      }}
+                      className="rounded border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-[11px] text-cyan-300 hover:border-cyan-400 cursor-pointer"
+                    >
+                      {copiedSudoCmd ? "COPIED!" : "Copy One-Liner"}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           )}
+
         </section>
 
         {/* Right Column: Tabbed Command Workspace + Pinned Live Terminal */}

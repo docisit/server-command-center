@@ -76,10 +76,13 @@ pub fn parse_user_probe_output(stdout: &str, domains: &[DomainSite]) -> UserInve
 }
 
 /// Validates and builds a safe command to provision a new isolated site tenant user.
+/// Validates and builds a safe command to provision a per-site isolated tenant user.
 pub fn build_create_site_user_command(
     username: &str,
     grant_sudo: bool,
     ssh_public_key: Option<&str>,
+    assigned_domain: Option<&str>,
+    isolation_mode: Option<&str>, // "sftp_chroot" | "scoped_shell" | "sudo_admin"
 ) -> Result<String, String> {
     if username.is_empty()
         || username.len() > 32
@@ -94,10 +97,80 @@ pub fn build_create_site_user_command(
         );
     }
 
-    let sudo_cmd = if grant_sudo {
-        format!("sudo usermod -aG sudo {username}")
+    let clean_domain = assigned_domain
+        .map(|d| d.trim().to_lowercase())
+        .filter(|d| !d.is_empty());
+
+    if let Some(ref dom) = clean_domain {
+        if dom.len() > 253
+            || !dom.contains('.')
+            || !dom
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '-')
+        {
+            return Err(format!("Invalid assigned domain: {}", dom));
+        }
+    }
+
+    let mode = if grant_sudo {
+        "sudo_admin"
+    } else {
+        isolation_mode.unwrap_or("sftp_chroot")
+    };
+
+    let shell = match mode {
+        "sftp_chroot" => "/usr/sbin/nologin",
+        _ => "/bin/bash",
+    };
+
+    let sudo_cmd = if mode == "sudo_admin" {
+        format!("sudo usermod -aG sudo {username} 2>/dev/null || sudo usermod -aG wheel {username} 2>/dev/null || true")
     } else {
         String::from("true")
+    };
+
+    let chroot_setup = if mode == "sftp_chroot" {
+        format!(
+            r#"
+            sudo groupadd -f sftp_tenants
+            sudo usermod -aG sftp_tenants "{username}"
+            sudo chown root:root "/home/{username}"
+            sudo chmod 755 "/home/{username}"
+            if [ ! -f /etc/ssh/sshd_config.d/99-scc-sftp-chroot.conf ]; then
+                sudo mkdir -p /etc/ssh/sshd_config.d
+                printf 'Match Group sftp_tenants\n    ChrootDirectory %%h\n    ForceCommand internal-sftp\n    AllowTcpForwarding no\n    X11Forwarding no\n' | sudo tee /etc/ssh/sshd_config.d/99-scc-sftp-chroot.conf >/dev/null
+                sudo sshd -t && sudo systemctl reload ssh 2>/dev/null || sudo systemctl reload sshd 2>/dev/null || true
+            fi
+            "#
+        )
+    } else {
+        format!(
+            r#"
+            sudo chown "{username}:{username}" "/home/{username}"
+            sudo chmod 750 "/home/{username}"
+            "#
+        )
+    };
+
+    let site_dir_setup = if let Some(ref dom) = clean_domain {
+        format!(
+            r#"
+            sudo mkdir -p "/home/{username}/domains/{dom}/public_html"
+            sudo ln -sfn "/home/{username}/domains/{dom}/public_html" "/home/{username}/public_html"
+            sudo chown -R "{username}:{username}" "/home/{username}/domains"
+            sudo chmod 750 "/home/{username}/domains" "/home/{username}/domains/{dom}"
+            if [ -d "/var/www/{dom}" ]; then
+                sudo chown -R "{username}:{username}" "/var/www/{dom}"
+            fi
+            "#
+        )
+    } else {
+        format!(
+            r#"
+            sudo mkdir -p "/home/{username}/public_html"
+            sudo chown -R "{username}:{username}" "/home/{username}/public_html"
+            "#
+        )
     };
 
     let key_setup = if let Some(pub_key) = ssh_public_key {
@@ -129,11 +202,10 @@ pub fn build_create_site_user_command(
             echo "ERR_USER_EXISTS"
             exit 1
         fi
-        sudo useradd -m -s /bin/bash "{username}"
-        sudo mkdir -p "/home/{username}/public_html"
-        sudo chown -R "{username}:{username}" "/home/{username}/public_html"
-        sudo chmod 750 "/home/{username}"
-        sudo usermod -aG "{username}" www-data 2>/dev/null || true
+        sudo useradd -m -s "{shell}" "{username}"
+        {chroot_setup}
+        {site_dir_setup}
+        sudo usermod -aG "{username}" www-data 2>/dev/null || sudo usermod -aG "{username}" nginx 2>/dev/null || true
         {sudo_cmd}
         {key_setup}
         echo "CREATED_OK:{username}"

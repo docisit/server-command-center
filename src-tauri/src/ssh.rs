@@ -322,17 +322,32 @@ pub async fn connect_with_vault_key(
         &mut session,
         &app,
         "os-probe",
-        "grep PRETTY_NAME /etc/os-release | cut -d'\"' -f2 && uptime -p",
+        "grep PRETTY_NAME /etc/os-release | cut -d'\"' -f2 && (sudo -n true 2>/dev/null && echo 'SCC_SUDO:OK' || echo 'SCC_SUDO:REQUIRED')",
     )
     .await?;
 
-    let summary = os_info
-        .lines()
+    let mut lines = os_info.lines();
+    let pretty = lines
         .next()
         .unwrap_or("Linux Server Verified")
+        .trim()
         .to_string();
+    let sudo_flag = lines.find(|l| l.starts_with("SCC_SUDO:")).unwrap_or("SCC_SUDO:OK");
 
-    Ok(summary)
+    if sudo_flag == "SCC_SUDO:REQUIRED" {
+        emit_log(
+            &app,
+            "sudoers-warn",
+            format!(
+                "Connected as `{}` without passwordless sudo. Use 'Install /etc/sudoers.d/scc-admin' in Node Uplink to unlock full telemetry.",
+                username
+            ),
+            true,
+        );
+        return Ok(format!("{} [SUDO_REQUIRED]", pretty));
+    }
+
+    Ok(pretty)
 }
 
 #[tauri::command]
@@ -458,18 +473,29 @@ pub async fn create_server_site_user(
     new_username: String,
     grant_sudo: bool,
     ssh_public_key: Option<String>,
+    assigned_domain: Option<String>,
+    isolation_mode: Option<String>,
 ) -> Result<String, String> {
     let cmd = build_create_site_user_command(
         &new_username,
         grant_sudo,
         ssh_public_key.as_deref(),
+        assigned_domain.as_deref(),
+        isolation_mode.as_deref(),
     )?;
 
     let mut session = open_vault_ssh_session(&app, &host, port, &username, &key_id).await?;
     emit_log(
         &app,
         "users",
-        format!("Provisioning isolated site user `{}`...", new_username),
+        format!(
+            "Provisioning isolated site user `{}`{}...",
+            new_username,
+            assigned_domain
+                .as_deref()
+                .map(|d| format!(" (scoped to {})", d))
+                .unwrap_or_default()
+        ),
         false,
     );
 
@@ -482,7 +508,12 @@ pub async fn create_server_site_user(
         ));
     }
 
-    Ok(format!("User `{}` created with /home/{}/public_html.", new_username, new_username))
+    let scope_msg = match assigned_domain.as_deref().filter(|d| !d.is_empty()) {
+        Some(dom) => format!("/home/{}/domains/{}/public_html", new_username, dom),
+        None => format!("/home/{}/public_html", new_username),
+    };
+
+    Ok(format!("User `{}` created with {}.", new_username, scope_msg))
 }
 
 #[tauri::command]

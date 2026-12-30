@@ -181,7 +181,7 @@ sudo -n cat /etc/postfix/virtual_alias 2>/dev/null || true
 echo "===USERS==="
 sudo -n cat /etc/dovecot/users 2>/dev/null | awk -F: '{print $1 "|" $7}' || true
 echo "===DISK==="
-sudo -n find /var/mail/vhosts -mindepth 2 -maxdepth 2 -type d 2>/dev/null || true
+sudo -n du -sb /var/mail/vhosts/*/* 2>/dev/null || true
 "###;
 
     let raw = capture_ssh_stdout(&app, &host, port, &username, &key_id, probe_cmd).await?;
@@ -263,14 +263,18 @@ sudo -n find /var/mail/vhosts -mindepth 2 -maxdepth 2 -type d 2>/dev/null || tru
                     user_quotas.insert(email_lc, quota);
                 }
             }
-            "===DISK===" => {
-                let segs: Vec<&str> = trimmed.trim_end_matches('/').split('/').collect();
-                if segs.len() >= 2 {
-                    let user = segs[segs.len() - 1];
-                    let dom = segs[segs.len() - 2];
-                    disk_usage.insert(format!("{}@{}", user, dom).to_lowercase(), 0);
-                }
-            }
+           "===DISK===" => {
+             let mut parts = trimmed.split_whitespace();
+             if let (Some(bytes_str), Some(path)) = (parts.next(), parts.next()) {
+                 let bytes = bytes_str.parse::<u64>().unwrap_or(0);
+                 let segs: Vec<&str> = path.trim_end_matches('/').split('/').collect();
+                 if segs.len() >= 2 {
+                     let user = segs[segs.len() - 1];
+                     let dom = segs[segs.len() - 2];
+                     disk_usage.insert(format!("{}@{}", user, dom).to_lowercase(), bytes);
+                 }
+             }
+         }
             _ => {}
         }
     }
@@ -530,15 +534,30 @@ def sudo_write(path, lines):
     body = "\n".join(lines) + "\n"
     subprocess.run(["sudo", "-n", "tee", path], input=body, stdout=subprocess.DEVNULL, text=True, check=True)
 
-DOVECOT_PASSWDFILE_EXT = """# Managed by Server Command Center — virtual passwd-file auth (/etc/dovecot/users)
+DOVECOT_PASSWDFILE_EXT = """# Managed by Server Command Center — virtual passwd-file auth & per-user quotas (/etc/dovecot/users)
 passdb {{
   driver = passwd-file
   args = scheme=SHA512-CRYPT username_format=%u /etc/dovecot/users
 }}
 
 userdb {{
-  driver = static
-  args = uid=vmail gid=vmail home=/var/mail/vhosts/%d/%n
+  driver = passwd-file
+  args = username_format=%u /etc/dovecot/users
+  default_fields = uid=vmail gid=vmail home=/var/mail/vhosts/%d/%n
+}}
+"""
+
+DOVECOT_QUOTA_CONF = """# Managed by Server Command Center — Maildir per-user quota enforcement
+mail_plugins = $mail_plugins quota
+
+protocol imap {{
+  mail_plugins = $mail_plugins imap_quota
+}}
+
+plugin {{
+  quota = maildir:User quota
+  quota_rule = *:storage=5G
+  quota_rule2 = Trash:storage=+100M
 }}
 """
 
@@ -576,6 +595,9 @@ def ensure_dovecot_virtual_auth():
     # 1. ALWAYS (re)write auth-passwdfile.conf.ext with BOTH passdb and userdb so Dovecot
     #    can never end up with "No passdbs specified in configuration file".
     ext_path = "/etc/dovecot/conf.d/auth-passwdfile.conf.ext"
+    quota_conf = "/etc/dovecot/conf.d/99-scc-quota.conf"
+    sudo_step(["tee", quota_conf], input_text=DOVECOT_QUOTA_CONF)
+    sudo_step(["chmod", "644", quota_conf])
     sudo_step(["tee", ext_path], input_text=DOVECOT_PASSWDFILE_EXT)
     sudo_step(["chmod", "644", ext_path])
     # 2. Enable !include auth-passwdfile.conf.ext and comment out !include auth-system.conf.ext (never driver = pam)
@@ -676,6 +698,8 @@ except Exception as e:
 # 7. Rebuild Postfix maps and reload Postfix + Dovecot
 subprocess.run(["sudo", "-n", "postmap", "/etc/postfix/vdomains", "/etc/postfix/vmailbox", "/etc/postfix/virtual_alias"], check=True)
 subprocess.run(["sudo", "-n", "systemctl", "reload", "postfix", "dovecot"], check=True)
+subprocess.run(["sudo", "-n", "doveadm", "quota", "recalc", "-u", email], check=False)
+
 "###,
         email = email,
         user = user,

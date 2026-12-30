@@ -207,6 +207,8 @@ export async function createServerSiteUser(params: {
   new_username: string;
   grant_sudo: boolean;
   ssh_public_key?: string;
+  assigned_domain?: string;
+  isolation_mode?: "sftp_chroot" | "scoped_shell" | "sudo_admin";
 }): Promise<string> {
   return invoke<string>("create_server_site_user", {
     host: params.host,
@@ -216,6 +218,8 @@ export async function createServerSiteUser(params: {
     newUsername: params.new_username,
     grantSudo: params.grant_sudo,
     sshPublicKey: params.ssh_public_key || null,
+    assignedDomain: params.assigned_domain || null,
+    isolationMode: params.isolation_mode || null,
   });
 }
 

@@ -83,6 +83,13 @@ export default function UserManagementPanel({
   const selectedUser: ServerUserAccount | null =
     report?.users.find((u) => u.username === selectedUsername) ?? null;
 
+  const [newAssignedDomain, setNewAssignedDomain] = useState(
+    focusedSite?.primary_domain || ""
+  );
+  const [newIsolationMode, setNewIsolationMode] = useState<
+    "sftp_chroot" | "scoped_shell" | "sudo_admin"
+  >("sftp_chroot");
+
   async function handleScanUsers() {
     if (!activeServer) return;
     setLoading(true);
@@ -134,34 +141,38 @@ export default function UserManagementPanel({
   }
 
   async function handleCreateUser(e: React.FormEvent) {
-    e.preventDefault();
-    if (!activeServer || !newUsername.trim()) return;
-    setCreatingUser(true);
-    setError(null);
-    try {
-      const msg = await createServerSiteUser({
-        host: activeServer.host,
-        port: activeServer.port,
-        username: activeServer.username,
-        key_id: activeServer.key_id,
-        new_username: newUsername.trim().toLowerCase(),
-        grant_sudo: newGrantSudo,
-        ssh_public_key: newSshPubKey.trim() || undefined,
-      });
-      onLog?.("users", msg, false);
-      setNewUsername("");
-      setNewSshPubKey("");
-      setNewGrantSudo(false);
-      setShowCreateForm(false);
-      await handleScanUsers();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setError(msg);
-      onLog?.("users-error", msg, true);
-    } finally {
-      setCreatingUser(false);
-    }
+  e.preventDefault();
+  if (!activeServer || !newUsername.trim()) return;
+  setCreatingUser(true);
+  setError(null);
+  try {
+    const isSudo = newGrantSudo || newIsolationMode === "sudo_admin";
+    const msg = await createServerSiteUser({
+      host: activeServer.host,
+      port: activeServer.port,
+      username: activeServer.username,
+      key_id: activeServer.key_id,
+      new_username: newUsername.trim().toLowerCase(),
+      grant_sudo: isSudo,
+      ssh_public_key: newSshPubKey.trim() || undefined,
+      assigned_domain: newAssignedDomain.trim().toLowerCase() || undefined,
+      isolation_mode: isSudo ? "sudo_admin" : newIsolationMode,
+    });
+    onLog?.("users", msg, false);
+    setNewUsername("");
+    setNewSshPubKey("");
+    setNewGrantSudo(false);
+    setNewIsolationMode("sftp_chroot");
+    setShowCreateForm(false);
+    await handleScanUsers();
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    setError(msg);
+    onLog?.("users-error", msg, true);
+  } finally {
+    setCreatingUser(false);
   }
+}
 
   async function handleSaveUserChanges(e: React.FormEvent) {
     e.preventDefault();
@@ -310,7 +321,7 @@ export default function UserManagementPanel({
           className="rounded-lg border border-cyan-500/30 bg-[#050811] p-4 space-y-3"
         >
           <div className="text-xs font-mono uppercase text-cyan-300">
-            Create Isolated Site User Account (Auto-creates ~/public_html chmod 750)
+            Create Isolated Site Tenant Account
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -322,9 +333,65 @@ export default function UserManagementPanel({
                 type="text"
                 value={newUsername}
                 onChange={(e) => setNewUsername(e.target.value)}
-                placeholder="e.g. web_tenant1"
+                placeholder="e.g. site_tenant1"
                 className="w-full rounded border border-slate-700 bg-[#090f1d] px-3 py-1.5 font-mono text-xs text-cyan-100 focus:border-cyan-400 focus:outline-none"
               />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-mono text-slate-400 mb-1">
+                Assign to Domain (isolates ~/domains/&lt;domain&gt;)
+              </label>
+              {discoveredDomains.length > 0 ? (
+                <select
+                  value={newAssignedDomain}
+                  onChange={(e) => setNewAssignedDomain(e.target.value)}
+                  className="w-full rounded border border-slate-700 bg-[#090f1d] px-3 py-1.5 font-mono text-xs text-cyan-100 focus:border-cyan-400 focus:outline-none"
+                >
+                  <option value="">-- Unassigned (~/public_html) --</option>
+                  {discoveredDomains.map((d) => (
+                    <option key={d.primary_domain} value={d.primary_domain}>
+                      {d.primary_domain}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="text"
+                  value={newAssignedDomain}
+                  onChange={(e) => setNewAssignedDomain(e.target.value)}
+                  placeholder="optional e.g. example.com"
+                  className="w-full rounded border border-slate-700 bg-[#090f1d] px-3 py-1.5 font-mono text-xs text-cyan-100 focus:border-cyan-400 focus:outline-none"
+                />
+              )}
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-mono text-slate-400 mb-1">
+                Access Isolation Level
+              </label>
+              <select
+                value={newGrantSudo ? "sudo_admin" : newIsolationMode}
+                onChange={(e) => {
+                  const val = e.target.value as
+                    | "sftp_chroot"
+                    | "scoped_shell"
+                    | "sudo_admin";
+                  setNewIsolationMode(val);
+                  setNewGrantSudo(val === "sudo_admin");
+                }}
+                className="w-full rounded border border-slate-700 bg-[#090f1d] px-3 py-1.5 font-mono text-xs text-cyan-100 focus:border-cyan-400 focus:outline-none"
+              >
+                <option value="sftp_chroot">
+                  SFTP Chroot Only (Strict Site Isolation, No Shell)
+                </option>
+                <option value="scoped_shell">
+                  Scoped SSH Shell (Git/PM2/Composer, No Sudo)
+                </option>
+                <option value="sudo_admin">
+                  Global Admin (Full Sudo Access)
+                </option>
+              </select>
             </div>
 
             <div>
@@ -342,22 +409,20 @@ export default function UserManagementPanel({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <label className="inline-flex items-center gap-2 text-xs font-mono text-slate-300 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={newGrantSudo}
-                onChange={(e) => setNewGrantSudo(e.target.checked)}
-                className="rounded border-slate-600 bg-slate-900 text-amber-400"
-              />
-              Grant Admin Sudo Access
-            </label>
+            <span className="font-mono text-[11px] text-slate-400">
+              {newIsolationMode === "sftp_chroot" && !newGrantSudo
+                ? "Locks SFTP user inside their home directory via OpenSSH ChrootDirectory."
+                : newGrantSudo
+                ? "Warning: Grants full server-wide sudo privileges."
+                : "Standard user shell locked to 0750 home directory without sudo."}
+            </span>
 
             <button
               type="submit"
               disabled={creatingUser || !newUsername.trim()}
               className="rounded border border-cyan-400/60 bg-cyan-500/25 px-4 py-1.5 font-mono text-xs font-bold uppercase text-cyan-200 hover:bg-cyan-500/35 disabled:opacity-40 cursor-pointer"
             >
-              {creatingUser ? "Creating..." : "Create User"}
+              {creatingUser ? "Creating..." : "Create Isolated User"}
             </button>
           </div>
         </form>
