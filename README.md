@@ -25,7 +25,7 @@ Manage Ubuntu 24.04 and CentOS/RHEL 9 servers over hardened SSH using OS Keychai
 ## Quick Start
 
 ### Option 1: One-Click Desktop Installer
-Download the latest release for your OS from **GitHub Releases**:
+Download the latest release for your workstation from **GitHub Releases** (supports Ubuntu `22.04+`, Debian `12+`, Fedora/RHEL `8/9+`, Windows `10/11`, and macOS `12+`):
 - **Ubuntu / Debian:** `Server Command Center_<ver>_amd64.deb`
   ```bash
   sudo apt install ./"Server Command Center_0.1.0_amd64.deb"
@@ -38,7 +38,7 @@ Download the latest release for your OS from **GitHub Releases**:
 
 Install Ollama on your workstation (or a dedicated LAN GPU box such as http://192.168.10.100:11434):
 • Linux:bash
-curl -fsSL https://ollama.com | sh
+curl -fsSL https://ollama.com/install.sh | sh
 Use code with caution.
 • macOS / Windows: Download the installer from ollama.com.
 
@@ -94,10 +94,3 @@ How to Contribute a Knowledge Card
 python3 scripts/validate_knowledge.py
 Use code with caution.
 4. Open a Pull Request—GitHub Actions will automatically validate your JSON schema and related cross-references so every Sentinel WatchDawg user benefits from the shared knowledge pool.
-
----
-
-### Quick Check Before Pushing
-Remember to replace `docisit` in the `git clone` URL inside `README.md` with your actual GitHub username before running `git add README.md && git commit -m "docs: add Sentinel WatchDawg README with Ollama model & knowledge pool guide" && git push`.
-
-
