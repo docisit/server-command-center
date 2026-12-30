@@ -1,0 +1,32 @@
+{
+  "name": "app-sftp-chroot",
+  "kind": "app",
+  "what": "Chrooted SFTP-only file transfer isolation using OpenSSH internal-sftp and a Match Group drop-in so site/upload users cannot obtain shell access or browse outside their directory.",
+  "detect": [
+    "test -f /etc/ssh/sshd_config.d/sftp-chroot.conf",
+    "getent group sftpusers"
+  ],
+  "install": [
+    "groupadd -f sftpusers",
+    "printf 'Match Group sftpusers\\n    ChrootDirectory %%h\\n    ForceCommand internal-sftp\\n    AllowTcpForwarding no\\n    X11Forwarding no\\n' > /etc/ssh/sshd_config.d/sftp-chroot.conf",
+    "sshd -t && systemctl reload ssh"
+  ],
+  "verify": [
+    "sshd -t",
+    "sshd -T | grep -E 'forcecommand|chrootdirectory'"
+  ],
+  "rollback": [
+    "rm -f /etc/ssh/sshd_config.d/sftp-chroot.conf",
+    "sshd -t && systemctl reload ssh"
+  ],
+  "config_files": [
+    "/etc/ssh/sshd_config.d/sftp-chroot.conf",
+    "/etc/ssh/sshd_config"
+  ],
+  "related": [
+    "sshd-config",
+    "users",
+    "file-manager",
+    "extensions"
+  ]
+}

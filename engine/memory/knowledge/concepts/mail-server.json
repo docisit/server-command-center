@@ -1,0 +1,22 @@
+{
+  "name": "mail-server",
+  "kind": "concepts",
+  "what": "How self-hosted email works on a Linux server using Postfix (MTA), Dovecot (IMAP/POP3/SASL), OpenDKIM (signing), and DNS authentication records (MX, SPF, DKIM, DMARC, PTR).",
+  "where": "Backend mail architecture surfaced in Email Panel and Audit Panel",
+  "ui_path": "Top Navigation Bar -> Email -> Mail Architecture & Deliverability",
+  "key_ideas": [
+    "Postfix handles SMTP transport: port 25 receives external mail unauthenticated, while ports 587 (STARTTLS) and 465 (implicit TLS) require SASL authentication",
+    "Dovecot handles mailbox storage over LMTP, IMAP/IMAPS access on ports 143/993, and provides the SASL authentication socket to Postfix",
+    "OpenDKIM attaches cryptographic DKIM signatures to outbound mail via a Postfix milter on port 8891",
+    "Deliverability requires four aligned DNS records: MX (routing), SPF TXT (authorized sender IPs), DKIM TXT (public key), and DMARC TXT (policy)",
+    "Reverse DNS (PTR record) on the server's public IP must match the mail server's HELO/EHLO hostname or major providers (Gmail, Microsoft) will reject or spam-folder mail",
+    "Cloud VPS providers often block outbound TCP port 25 by default until requested, requiring either port 25 unblock or an external SMTP smart host"
+  ],
+  "common_questions": [
+    {"q": "why are my outbound emails going to spam or bouncing?", "a": "Check that your server IP has a matching PTR (reverse DNS) record and that SPF, DKIM, and DMARC TXT records are published and passing."},
+    {"q": "why can't my server connect to Gmail or Outlook on port 25?", "a": "Many hosting providers block outbound port 25 by default to prevent spam. Either request port 25 unblocking from your host or configure an external SMTP relay."},
+    {"q": "what is the difference between port 25, 465, and 587?", "a": "Port 25 is for server-to-server mail delivery without login. Ports 587 (STARTTLS) and 465 (SMTPS implicit TLS) are for authenticated mail clients sending outbound email."}
+  ],
+  "related": ["email", "postfix-main", "postfix-master", "opendkim", "dns-zone"],
+  "related_tools": ["memory.get_knowledge", "memory.active_facts"]
+}

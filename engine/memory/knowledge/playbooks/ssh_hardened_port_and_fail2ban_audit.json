@@ -1,0 +1,27 @@
+{
+      "id": "ssh_hardened_port_and_fail2ban_audit",
+      "title": "SSH Hardened Port (22) & Fail2ban Audit Rules",
+      "tags": ["ssh", "port", "22", "fail2ban", "audit", "check", "security", "whitelist", "ignoreip", "false positive"],
+      "ui_path": "Security Tab -> FirewallFail2banPanel",
+      "summary": "This server uses a non-standard hardened SSH port (22). Port 22 is intentionally closed and MUST NOT be flagged as an issue or 'fixed' back to 22.",
+      "facts": [
+        "SSH daemon listens on TCP port 22 (configured in /etc/ssh/sshd_config via 'Port 22').",
+        "Port 22 is intentionally closed/filtered. Attempts to port 22 in logs are internet background noise from scanners, not a vulnerability.",
+        "Fail2ban sshd jail must be configured with 'port = 22' in /etc/fail2ban/jail.local.",
+        "Admin/own IPs are whitelisted in Fail2ban 'ignoreip' and in the UFW/firewalld allowlist.",
+        "NEVER recommend changing SSH back to port 22 or adding port 22 to the firewall."
+      ],
+      "steps": [
+        "1. When auditing Fail2ban logs (e.g. /var/log/fail2ban.log, /var/log/auth.log), first read /etc/fail2ban/jail.local and collect the 'ignoreip' list and the configured 'port' for the sshd jail.",
+        "2. Treat any IP in ignoreip (and any IP matching the server's own allowlist in Security Tab -> FirewallFail2banPanel) as trusted. Do NOT flag activity from these IPs as suspicious.",
+        "3. Confirm the sshd jail is watching port 22, not 22. If it shows port 22, flag ONLY that the jail port is misconfigured (should be 22) — do NOT say 'open port 22'.",
+        "4. Log lines showing connection attempts to port 22 from random internet IPs are normal scanner noise. They are NOT a finding and should not generate a recommendation.",
+        "5. When reporting banned IPs, exclude whitelisted/admin IPs and group the rest by jail (sshd on 22, botnet blocklist, etc.)."
+      ],
+      "do_not_flag": [
+        "Port 22 being closed or not listening",
+        "Connection attempts to port 22 in auth.log / fail2ban.log",
+        "SSH running on a non-standard port (22) — this is a deliberate hardening measure",
+        "Activity from IPs listed in Fail2ban ignoreip or the firewall allowlist"
+      ]
+    }

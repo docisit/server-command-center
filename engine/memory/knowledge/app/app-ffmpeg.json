@@ -1,0 +1,25 @@
+{
+  "name": "app-ffmpeg",
+  "kind": "app",
+  "what": "FFmpeg audio/video processing, transcoding, clipping, and streaming engine for media pipelines and web apps.",
+  "detect": [
+    "command -v ffmpeg",
+    "command -v ffprobe"
+  ],
+  "install": [
+    "apt-get update && apt-get install -y ffmpeg"
+  ],
+  "verify": [
+    "ffmpeg -version",
+    "ffprobe -version"
+  ],
+  "rollback": [
+    "apt-get purge -y ffmpeg"
+  ],
+  "config_files": [],
+  "related": [
+    "extensions",
+    "app-python",
+    "app-nodejs"
+  ]
+}

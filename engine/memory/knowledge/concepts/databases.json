@@ -1,0 +1,49 @@
+{
+  "name": "databases",
+  "kind": "concepts",
+  "what": "The Database & DB Users panel in SCC for managing PostgreSQL and MariaDB/MySQL instances, databases, least-privilege DB users, bind addresses, and running Co-Pilot DB security audits.",
+  "where": "Top Navigation Bar -> Databases -> DatabaseManagementPanel",
+  "ui_path": "Top Navigation Bar -> Databases -> Database & DB Users Panel -> Audit DB Security with Co-Pilot",
+  "key_ideas": [
+    "Manages both PostgreSQL (port 5432) and MariaDB/MySQL (port 3306) databases, user roles, passwords, and per-database grants from one panel",
+    "Enforces localhost-only binding (127.0.0.1 / localhost) by default so database ports are never exposed to the public internet unless explicitly tunneled over WireGuard/Tailscale",
+    "Creates isolated per-app database users with privileges scoped strictly to their own database rather than sharing postgres or root superuser credentials",
+    "The 'Audit DB Security with Co-Pilot' action sends live DB telemetry (listen_addresses/bind-address, pg_hba.conf/user host wildcards, password encryption, SSL status, and firewall exposure) to the AI Co-Pilot for review",
+    "Checks for dangerous misconfigurations such as pg_hba.conf 'trust' rules, MariaDB/MySQL users with '%' wildcard hosts, blank passwords, or public port 5432/3306 exposure"
+  ],
+  "common_questions": [
+    {
+      "q": "what does 'Audit DB Security with Co-Pilot' check?",
+      "a": "It inspects PostgreSQL and MariaDB/MySQL bind addresses, authentication rules (pg_hba.conf methods and MySQL user@host grants), password hashing (scram-sha-256 vs md5), superuser exposure, and firewall rules."
+    },
+    {
+      "q": "should my database listen on 0.0.0.0 or *?",
+      "a": "No, unless a remote app server connects over a private VPN (WireGuard/Tailscale) with strict firewall rules. Local web apps should connect over 127.0.0.1 or Unix sockets."
+    },
+    {
+      "q": "why shouldn't my app connect as the postgres or root database user?",
+      "a": "Using a dedicated per-app database user limits blast radius so a SQL injection or leaked .env cannot drop other databases or read server files."
+    }
+  ],
+  "related": [
+    "postgres",
+    "mysql-config",
+    "app-postgresql",
+    "app-mysql",
+    "audit",
+    "ai-copilot",
+    "domain-env-variables",
+    "backup"
+  ],
+  "related_tools": [
+    "memory.get_knowledge",
+    "memory.resolve_path",
+    "memory.active_facts"
+  ],
+  "detect": [
+    "/etc/postgresql/",
+    "/etc/mysql/",
+    "/var/lib/postgresql/",
+    "/var/lib/mysql/"
+  ]
+}

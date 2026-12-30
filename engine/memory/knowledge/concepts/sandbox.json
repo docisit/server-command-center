@@ -1,0 +1,18 @@
+{
+  "name": "sandbox",
+  "kind": "concepts",
+  "what": "The isolated LXC/container testing environment in SCC where users and the AI Co-Pilot can test package installs, config changes, and migration scripts safely before touching production.",
+  "where": "Top Navigation Bar -> Sandbox -> SandboxPanel",
+  "ui_path": "Top Navigation Bar -> Sandbox -> Isolated Test Containers",
+  "key_ideas": [
+    "Spins up lightweight Linux containers (LXC) matching your target OS profile (Ubuntu 24.04 or CentOS Stream 9) in seconds",
+    "Lets you validate Nginx configs, firewall rules, app deployments, or AI-generated playbooks in complete isolation",
+    "Supports instant snapshot, reset, and destroy actions so broken experiments leave zero trace on the host"
+  ],
+  "common_questions": [
+    {"q": "when should I use Sandbox instead of testing on my live server?", "a": "Use Sandbox whenever testing unfamiliar install scripts, major package upgrades, database migrations, or risky firewall/SSH changes."},
+    {"q": "what does Sandbox use under the hood?", "a": "It uses Linux Containers (LXC) to provide a fast, isolated root filesystem and network namespace without full VM overhead."}
+  ],
+  "related": ["app-lxc", "ai-copilot", "extensions", "migrator"],
+  "related_tools": ["memory.get_knowledge", "memory.active_facts"]
+}

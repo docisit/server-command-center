@@ -1,0 +1,119 @@
+{
+  "name": "mysql-config",
+  "kind": "config",
+  "what": "MySQL and MariaDB server configuration. Bind address, port, authentication, binlog, and the user/host model. The same config covers both engines; the service name and a few defaults differ.",
+  "where": "/etc/mysql/my.cnf (Ubuntu/Debian) or /etc/my.cnf (RHEL-family); /etc/mysql/mysql.conf.d/*.cnf and /etc/mysql/conf.d/*.cnf; /etc/my.cnf.d/ on RHEL; MariaDB uses /etc/mysql/mariadb.conf.d/",
+  "detect": [
+    "/etc/mysql/",
+    "/etc/mysql/my.cnf",
+    "/etc/mysql/mysql.conf.d/",
+    "/etc/mysql/mariadb.conf.d/",
+    "/etc/my.cnf",
+    "/etc/my.cnf.d/"
+  ],
+  "key_fields": {
+    "bind-address": "listen address; 127.0.0.1 is correct on a single-host server; 0.0.0.0 exposes the DB to the network",
+    "port": "3306 by default",
+    "skip-networking": "if set, no TCP listener at all; only socket connections",
+    "socket": "unix socket path; /var/run/mysqld/mysqld.sock or /run/mysqld/mysqld.sock",
+    "datadir": "storage location; /var/lib/mysql by default",
+    "log_bin": "binary log; required for point-in-time recovery and replication",
+    "expire_logs_days": "binlog retention in days; 7 or more",
+    "binlog_format": "ROW is the correct default for modern setups; STATEMENT is legacy",
+    "max_connections": "connection ceiling; 151 by default",
+    "local_infile": "should be 0 unless bulk load is required; 1 is a file-read risk",
+    "default_authentication_plugin": "caching_sha2_password (MySQL 8) or mysql_native_password (MariaDB 10.x); do not mix across engines",
+    "character-set-server": "utf8mb4",
+    "collation-server": "utf8mb4_unicode_ci or utf8mb4_general_ci",
+    "innodb_buffer_pool_size": "50-70% of RAM on a dedicated DB host"
+  },
+  "common_issues": [
+    "bind-address 0.0.0.0 \u2014 DB exposed to the network; set 127.0.0.1",
+    "root user with host '%' \u2014 remote root login allowed; DROP USER 'root'@'%'",
+    "anonymous users in mysql.user \u2014 DROP USER ''@'localhost'",
+    "users with GRANT ALL on *.* \u2014 violates least-privilege; scope grants to the database",
+    "test database still present \u2014 DROP DATABASE test",
+    "no binlog (log_bin OFF) \u2014 no point-in-time recovery",
+    "expire_logs_days unset \u2014 binlogs grow without bound and fill the disk",
+    "local_infile 1 \u2014 allows LOAD DATA LOCAL to read arbitrary files from the client",
+    "mysql root login uses auth_socket on Ubuntu \u2014 that is correct; the finding is a remote root@%",
+    "MariaDB vs MySQL service name mismatch \u2014 mysql vs mariadb; check with systemctl list-units",
+    "skip-networking not set but bind-address 127.0.0.1 \u2014 correct, the DB is local-only",
+    "default_authentication_plugin caching_sha2_password on MariaDB \u2014 MariaDB does not support it; use mysql_native_password",
+    "character-set-server latin1 \u2014 old default; set utf8mb4"
+  ],
+  "checks": [
+    "mysql -e 'SELECT User, Host FROM mysql.user;'",
+    "mysql -e 'SELECT User, Host, plugin FROM mysql.user;'",
+    "mysql -e 'SHOW GRANTS FOR CURRENT_USER();'",
+    "mysql -e 'SHOW VARIABLES WHERE Variable_name IN (\"bind_address\",\"port\",\"skip_networking\",\"log_bin\",\"local_infile\",\"character_set_server\");'",
+    "ss -ltnp | grep :3306",
+    "grep -rE '^(bind-address|port|skip-networking|log_bin|expire_logs_days|local_infile|max_connections)' /etc/mysql/ /etc/my.cnf 2>/dev/null",
+    "systemctl status mysql --no-pager  # or mariadb",
+    "journalctl -u mysql --since '10 minutes ago' --no-pager  # or mariadb"
+  ],
+  "fixes": [
+    {
+      "issue": "bind-address 0.0.0.0",
+      "fix": "set bind-address = 127.0.0.1 in the [mysqld] section and restart mysql/mariadb"
+    },
+    {
+      "issue": "root@% exists",
+      "fix": "DROP USER 'root'@'%'; then create an admin user bound to localhost or the admin IP"
+    },
+    {
+      "issue": "anonymous user",
+      "fix": "DROP USER ''@'localhost';"
+    },
+    {
+      "issue": "GRANT ALL on *.*",
+      "fix": "REVOKE ALL ON *.* FROM 'user'@'host'; GRANT SELECT, INSERT, UPDATE, DELETE ON `dbname`.* TO 'user'@'host';"
+    },
+    {
+      "issue": "test database present",
+      "fix": "DROP DATABASE test;"
+    },
+    {
+      "issue": "log_bin off",
+      "fix": "set log_bin = /var/log/mysql/mysql-bin.log (or ON) and expire_logs_days = 7 in [mysqld], then restart"
+    },
+    {
+      "issue": "expire_logs_days unset",
+      "fix": "set expire_logs_days = 7 in [mysqld], then restart"
+    },
+    {
+      "issue": "local_infile 1",
+      "fix": "set local_infile = 0 in [mysqld], then restart"
+    },
+    {
+      "issue": "service name mismatch",
+      "fix": "check with systemctl list-units | grep -E 'mysql|mariadb' and use the right name in every command"
+    },
+    {
+      "issue": "caching_sha2_password on MariaDB",
+      "fix": "set default_authentication_plugin = mysql_native_password in [mysqld] on MariaDB, then restart"
+    },
+    {
+      "issue": "character-set-server latin1",
+      "fix": "set character-set-server = utf8mb4 and collation-server = utf8mb4_unicode_ci, then restart"
+    }
+  ],
+  "do_not_flag": [
+    "bind-address 127.0.0.1 \u2014 correct on a single-host server",
+    "no remote DB listener \u2014 expected; only local connections",
+    "root login via auth_socket on Ubuntu \u2014 correct; the Ubuntu default",
+    "mysql or mariadb service name \u2014 either is correct; check which is installed",
+    "no users with host '%' \u2014 correct; remote users are the finding",
+    "skip-networking not set \u2014 fine when bind-address is 127.0.0.1",
+    "Drupal's own DB user has GRANT ALL on its own database \u2014 acceptable; the finding is GRANT ALL on *.*",
+    "the mysql system schema and its tables \u2014 do not audit as user data"
+  ],
+  "related": [
+    "postgres",
+    "drupal",
+    "app-mysql",
+    "ubuntu-24.04",
+    "centos-stream-9",
+    "databases"
+  ]
+}

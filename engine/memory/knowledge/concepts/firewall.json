@@ -1,0 +1,20 @@
+{
+  "name": "firewall",
+  "kind": "concepts",
+  "what": "The SCC firewall layer: UFW on Debian/Ubuntu, firewalld on RHEL family. SCC detects which is active, protects the active SSH port automatically, and offers one-click rules with a 60-second rollback.",
+  "where": "Security Tab -> FirewallFail2banPanel",
+  "ui_path": "Top Navigation Bar -> Security -> Firewall",
+  "key_ideas": [
+    "UFW is the default on Ubuntu; firewalld on CentOS/RHEL/Rocky/Alma",
+    "The active SSH port (22 on SCC-managed servers) is auto-whitelisted before the firewall is enabled, so you cannot lock yourself out",
+    "Every rule change with the rollback timer enabled holds the SSH session for 60 seconds and reverts if the session dies",
+    "Fail2ban is synced alongside the firewall in the same panel"
+  ],
+  "common_questions": [
+    {"q": "why is port 22 closed?", "a": "Port 22 is closed by design. SCC hardens SSH to 22 during onboarding. Port 22 attempts in logs are scanner noise, not a finding."},
+    {"q": "can I lock myself out adding a rule?", "a": "Not with the rollback timer on. The session hold catches a bad rule and reverts within 60 seconds."},
+    {"q": "ufw or firewalld?", "a": "SCC detects which is installed and active. Do not install the other on a server that already has one."}
+  ],
+  "related": ["fail2ban", "ssh-connection", "rollback-timer"],
+  "related_tools": ["firewall.execution_plan", "firewall.install_plan", "security.ssh_harden_plan"]
+}

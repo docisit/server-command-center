@@ -1,0 +1,21 @@
+{
+  "name": "fail2ban",
+  "kind": "concepts",
+  "what": "Intrusion prevention service monitoring auth, web, and mail logs to dynamically ban brute-force IPs via UFW/firewalld, paired with SCC's plain-English ban log summaries and manual IP ban/unban controls.",
+  "where": "Top Navigation Bar -> Security -> Fail2ban & Threat Protection",
+  "ui_path": "Top Navigation Bar -> Security -> Fail2ban Jails & IP Ban List",
+  "key_ideas": [
+    "Monitors service logs (/var/log/auth.log, /var/log/nginx/error.log, /var/log/mail.log) and blocks repeat offenders after maxretry failures within findtime",
+    "Always customize jails in /etc/fail2ban/jail.local or jail.d/*.local rather than editing jail.conf directly so package updates do not overwrite rules",
+    "Hardened servers running SSH on port 22 must set port = 22 inside the [sshd] jail so Fail2ban bans attackers on the active SSH port",
+    "Always whitelist admin static IPs and WireGuard subnets in ignoreip to prevent accidental self-lockouts",
+    "SCC translates raw Fail2ban jail events into plain-English summaries and lets admins ban or unban IPs globally with one click"
+  ],
+  "common_questions": [
+    {"q": "why should I edit jail.local instead of jail.conf?", "a": "System package updates overwrite jail.conf, whereas jail.local and jail.d/*.local persist across upgrades and override only the settings you specify."},
+    {"q": "I changed SSH to port 22—do I need to update Fail2ban?", "a": "Yes. Update port = 22 in the [sshd] section of /etc/fail2ban/jail.local and reload Fail2ban so bans apply to port 22."},
+    {"q": "how do I unban an IP that got blocked by mistake?", "a": "Open the Security / Fail2ban panel in SCC and click Unban next to the IP, or run fail2ban-client set <jail> unbanip <ip>."}
+  ],
+  "related": ["fail2ban-jail", "sshd-config", "ufw-rules", "firewalld-rules", "audit"],
+  "related_tools": ["memory.get_knowledge", "memory.active_facts"]
+}

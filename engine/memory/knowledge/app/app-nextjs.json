@@ -1,0 +1,27 @@
+{
+  "name": "app-nextjs",
+  "kind": "app",
+  "what": "Next.js app served by PM2 or systemd behind Nginx, typically under /opt/<app>.",
+  "detect": [
+    "command -v pm2",
+    "command -v node",
+    "test -f /opt/*/package.json",
+    "test -d /opt/*/.next"
+  ],
+  "install": [
+    "curl -fsSL https://deb.nodesource.com/setup_20.x | bash -",
+    "apt-get install -y nodejs",
+    "npm install -g pm2"
+  ],
+  "verify": [
+    "node --version",
+    "pm2 --version",
+    "pm2 list"
+  ],
+  "rollback": [
+    "pm2 delete all",
+    "npm uninstall -g pm2"
+  ],
+  "config_files": ["/opt/<app>/ecosystem.config.js"],
+  "related": ["pm2-ecosystem", "nginx-site", "nextjs_django_python_venv"]
+}

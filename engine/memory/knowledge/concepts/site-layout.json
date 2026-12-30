@@ -1,0 +1,30 @@
+{
+  "name": "site-layout",
+  "kind": "concepts",
+  "what": "Where SCC puts a site's files, and how that compares to the hosting-provider conventions (cPanel, Plesk, DirectAdmin, Virtualmin) for migration. SCC's default is static sites in /var/www/<domain>/public_html and apps in /opt/<app>/. The layout is a per-host fact, not a hardcoded path — the copilot reads layout.* from the facts table before proposing any path.",
+  "where": "Recorded per host in the layout.* facts (facts table, subject='layout'); shown in Domains Tab -> DomainManageCockpit",
+  "ui_path": "Top Navigation Bar -> Domains -> Manage -> Site Layout",
+  "key_ideas": [
+    "SCC default: static sites in /var/www/<domain>/public_html, apps in /opt/<app>/",
+    "The layout is a fact on the host, not a hardcoded path — a migrated server keeps its original layout until the admin chooses to change it",
+    "cPanel, Plesk, DirectAdmin: /var/www/<domain>/public_html for static; /var/www/<domain>/ or /home/<user>/public_html for apps",
+    "Virtualmin: /home/<user>/public_html or /home/<user>/domains/<domain>/public_html",
+    "WordPress expects the docroot in the web root, so layout.static_root applies; Drupal 8+ has a web/ subfolder, so the docroot is /opt/drupal/web or /var/www/<domain>/docroot",
+    "The copilot reads layout.static_root, layout.app_root, layout.drupal_root, layout.nextjs_root, and layout.wp_root from the facts table before proposing any path",
+    "A migrated server from Plesk keeps /var/www/<domain>/ — the layout facts override the SCC default for that host; do not move the sites just to match the default",
+    "Changing the layout facts does not move existing sites — it only changes where the copilot proposes to put new ones",
+    "Nginx configs live in /etc/nginx/ regardless of layout — the document root is a property of the site, the config path is a property of the OS"
+  ],
+  "common_questions": [
+    {"q": "where does my static site go?", "a": "/var/www/<domain>/public_html by SCC default. The layout.static_root fact on the host is the source of truth — read it before proposing a path."},
+    {"q": "where does my app go?", "a": "/opt/<app>/ by SCC default. The layout.app_root fact on the host is the source of truth."},
+    {"q": "where does Drupal go?", "a": "/opt/drupal/ by SCC default, with the docroot at /opt/drupal/web (Drupal 8+). The layout.drupal_root fact overrides this per host."},
+    {"q": "I migrated from Plesk, my sites are in /var/www/<domain>/ — will SCC find them?", "a": "Yes, if the layout facts for that host say so. Add a per-host layout.app_root override for the Plesk host and the copilot uses the right path. Do not move the sites just to match the SCC default."},
+    {"q": "can I change the layout?", "a": "Yes, edit the layout.* facts for the host. Existing sites are not moved automatically — the fact only changes where new sites are proposed."},
+    {"q": "why is the layout a fact and not a config setting?", "a": "Because a fleet has mixed layouts — one server may be bare metal with /opt, another may be a migrated Plesk box with /var/www. A per-host fact expresses that; a global config setting cannot."},
+    {"q": "where does Nginx's config live, given the layout?", "a": "In /etc/nginx/ — the layout is about the document root, not the config file. Per-site blocks are in /etc/nginx/sites-available/ (Ubuntu) or /etc/nginx/conf.d/ (RHEL)."}
+  ],
+  "related": ["domain-name", "sub-domain", "terminal", "users"],
+  "related_tools": ["memory.active_facts"],
+  "detect": ["/var/www/", "/opt/"]
+}

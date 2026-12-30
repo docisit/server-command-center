@@ -1,0 +1,35 @@
+{
+  "name": "backup",
+  "kind": "concepts",
+  "what": "The Backup and Restore panel in SCC supporting scheduled, manual, and event-triggered backups with per-subdomain isolation and verification.",
+  "where": "Top Navigation Bar -> Backups -> BackupPanel",
+  "ui_path": "Top Navigation Bar -> Backups -> Scheduled & Isolated Site Backups",
+  "key_ideas": [
+    "Supports three backup triggers: scheduled cron jobs, manual on-demand snapshots, and automatic pre-change/event-triggered backups",
+    "Maintains strict subdomain isolation so each domain or subdomain archives its web root, database, and Nginx vhost independently",
+    "Restoring a single subdomain overwrites only that subdomain's files and database without affecting sibling sites on the same server",
+    "Includes archive integrity checks and supports local or remote fleet/off-site storage targets"
+  ],
+  "common_questions": [
+    {
+      "q": "if I restore a subdomain backup, will it affect my main domain?",
+      "a": "No. Backups are isolated per domain and subdomain, so restoring a subdomain only touches that specific site's files, database, and vhost."
+    },
+    {
+      "q": "when do event-triggered backups run?",
+      "a": "They run automatically right before high-impact operations such as site migrations, major app updates, or destructive restore actions."
+    }
+  ],
+  "related": [
+    "migrator",
+    "domain-name",
+    "sub-domain",
+    "domains-panel",
+    "fleet",
+    "file-manager"
+  ],
+  "related_tools": [
+    "memory.get_knowledge",
+    "memory.resolve_path"
+  ]
+}

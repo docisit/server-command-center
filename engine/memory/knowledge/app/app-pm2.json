@@ -1,0 +1,27 @@
+{
+  "name": "app-pm2",
+  "kind": "app",
+  "what": "PM2 production process manager for Node.js and Next.js apps with cluster mode, log management, systemd boot persistence, and zero-downtime reloads.",
+  "detect": [
+    "command -v pm2",
+    "systemctl list-unit-files | grep -q pm2"
+  ],
+  "install": [
+    "npm install -g pm2",
+    "pm2 startup systemd -u root --hp /root",
+    "pm2 save"
+  ],
+  "verify": [
+    "pm2 --version",
+    "pm2 list",
+    "systemctl status pm2-root --no-pager"
+  ],
+  "rollback": [
+    "pm2 kill",
+    "npm uninstall -g pm2"
+  ],
+  "config_files": [
+    "/opt/<app>/ecosystem.config.js"
+  ],
+  "related": ["app-nodejs", "app-nextjs", "pm2-ecosystem", "nginx-site", "domain-env-variables"]
+}

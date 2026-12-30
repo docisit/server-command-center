@@ -1,0 +1,29 @@
+{
+  "name": "app-drupal",
+  "kind": "app",
+  "what": "Drupal CMS installed via Composer under /opt/drupal with public docroot at /opt/drupal/web, managed by Drush and served by Nginx + PHP-FPM + MariaDB/MySQL.",
+  "detect": [
+    "test -f /opt/drupal/web/index.php",
+    "test -f /opt/drupal/composer.json",
+    "command -v drush || test -f /opt/drupal/vendor/bin/drush"
+  ],
+  "install": [
+    "composer create-project drupal/recommended-project /opt/drupal --no-interaction",
+    "cd /opt/drupal && composer require drush/drush --no-interaction",
+    "chown -R www-data:www-data /opt/drupal/web/sites/default/files"
+  ],
+  "verify": [
+    "php -v",
+    "/opt/drupal/vendor/bin/drush --root=/opt/drupal/web status",
+    "ls -ld /opt/drupal/web"
+  ],
+  "rollback": [
+    "rm -rf /opt/drupal"
+  ],
+  "config_files": [
+    "/opt/drupal/web/sites/default/settings.php",
+    "/opt/drupal/composer.json",
+    "/etc/nginx/sites-available/<domain>.conf"
+  ],
+  "related": ["nginx-site", "app-mysql", "drupal_composer_drush", "site-layout", "backup"]
+}

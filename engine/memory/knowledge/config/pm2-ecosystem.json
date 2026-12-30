@@ -1,0 +1,109 @@
+{
+  "name": "pm2-ecosystem",
+  "kind": "config",
+  "what": "PM2 ecosystem file (ecosystem.config.js) \u2014 defines the Node.js apps PM2 manages: name, script, cwd, instances, env vars, and restart policy. PM2 runs the apps and restarts them on crash or boot.",
+  "where": "/home/<user>/<app>/ecosystem.config.js or /opt/<app>/ecosystem.config.js; PM2 reads it with pm2 start ecosystem.config.js",
+  "detect": [
+    "ecosystem.config.js",
+    "ecosystem.config.cjs",
+    "ecosystem.config.json"
+  ],
+  "key_fields": {
+    "name": "app name \u2014 used by pm2 start/stop/restart/logs <name>",
+    "script": "entry point \u2014 npm, node, or a path to the entry file",
+    "args": "args passed to the script \u2014 e.g. 'run start' for npm",
+    "cwd": "working directory \u2014 the app root; required for relative paths",
+    "instances": "number of workers (or 'max') when exec_mode is 'cluster'; keep 1 for stateful workers/cron/SQLite apps",
+    "exec_mode": "snake_case ONLY ('fork' or 'cluster') \u2014 PM2 silently ignores camelCase 'execMode'",
+    "autorestart": "true \u2014 restart on crash",
+    "watch": "false in production \u2014 restart on file change is dev-only",
+    "env": "env vars \u2014 NODE_ENV=production, PORT=3000",
+    "env_production": "env overrides for --env production",
+    "max_memory_restart": "auto-restart threshold (e.g. '512M' or '1G') to prevent Node.js heap leaks from OOM-killing the server",
+    "log_date_format": "log timestamp format \u2014 'YYYY-MM-DD HH:mm:ss'",
+    "out_file": "stdout log path",
+    "error_file": "stderr log path",
+    "merge_logs": "true \u2014 one log file per app, not per instance"
+  },
+  "common_issues": [
+    "watch true in production \u2014 restarts on file change; CPU churn",
+    "autorestart false \u2014 a crash leaves the app down",
+    "no max_memory_restart \u2014 a memory leak grows until the host OOMs",
+    "cwd missing \u2014 the app reads the wrong files or fails on relative paths",
+    "instances 1 with cluster exec_mode \u2014 no benefit; use fork",
+    "instances max with exec_mode fork \u2014 only one process runs",
+    "NODE_ENV not production \u2014 dev deps loaded, slower",
+    "no log files set \u2014 logs go to ~/.pm2/logs; hard to find",
+    "no PM2 startup \u2014 pm2 save + pm2 startup not run; apps do not restart on boot",
+    "PM2 process list not saved \u2014 pm2 save missing; reboot loses the app list",
+    "app runs as root \u2014 unnecessary privilege; run as the site user",
+    "ecosystem file owned by root but the app runs as the site user \u2014 permission mismatch",
+    "using camelCase 'execMode' instead of snake_case 'exec_mode' \u2014 PM2 ignores execMode and stays in fork mode",
+    "enabling exec_mode: 'cluster' on background workers, cron jobs, or SQLite apps \u2014 causes duplicate job execution and database locks"
+  ],
+  "checks": [
+    "pm2 list",
+    "pm2 show <app>",
+    "pm2 logs <app> --lines 50",
+    "pm2 status",
+    "systemctl status pm2-<user> --no-pager  # if PM2 is set up as a systemd unit",
+    "cat ecosystem.config.js",
+    "pm2 startup  # shows the command to enable boot start",
+    "pm2 save  # persist the process list"
+  ],
+  "fixes": [
+    {
+      "issue": "watch true in production",
+      "fix": "set watch: false in ecosystem.config.js, then pm2 restart <app> --update-env"
+    },
+    {
+      "issue": "autorestart false",
+      "fix": "set autorestart: true, then pm2 restart <app>"
+    },
+    {
+      "issue": "no max_memory_restart",
+      "fix": "set max_memory_restart: '500M' in ecosystem.config.js, then pm2 restart <app>"
+    },
+    {
+      "issue": "cwd missing",
+      "fix": "set cwd: '/path/to/app' in the app config, then pm2 restart <app> --update-env"
+    },
+    {
+      "issue": "instances 1 with cluster",
+      "fix": "set exec_mode: 'fork' for single instance, or instances: 'max' for cluster"
+    },
+    {
+      "issue": "NODE_ENV not production",
+      "fix": "set env: { NODE_ENV: 'production' } in ecosystem.config.js, then pm2 restart <app> --update-env"
+    },
+    {
+      "issue": "no PM2 startup",
+      "fix": "run pm2 save && pm2 startup, then follow the printed command (systemd unit)"
+    },
+    {
+      "issue": "app runs as root",
+      "fix": "run PM2 as the site user: su - <user> -c 'pm2 start ecosystem.config.js' and set up pm2 startup for that user"
+    },
+    {
+      "issue": "ecosystem file owned by root",
+      "fix": "chown <site_user>:<site_group> ecosystem.config.js"
+    }
+  ],
+  "do_not_flag": [
+    "watch false \u2014 correct for production",
+    "autorestart true \u2014 correct default",
+    "instances 1 with exec_mode fork \u2014 correct for a single-process app",
+    "NODE_ENV production \u2014 correct",
+    "logs in ~/.pm2/logs \u2014 the PM2 default; not a finding",
+    "no max_memory_restart on a small app \u2014 acceptable",
+    "pm2 list shows the app online \u2014 correct",
+    "PM2 as a systemd unit (pm2-<user>) \u2014 correct setup for boot start"
+  ],
+  "related": [
+    "nextjs_django_python_venv",
+    "app-nginx",
+    "app-nextjs",
+    "ubuntu-24.04",
+    "centos-stream-9"
+  ]
+}

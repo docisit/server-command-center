@@ -1,0 +1,36 @@
+{
+  "name": "app-php-composer",
+  "kind": "app",
+  "what": "PHP CLI, PHP-FPM, essential CMS extensions (mbstring, xml, curl, gd, zip, intl, mysql, pgsql, redis), and Composer dependency manager for Drupal and WordPress.",
+  "detect": [
+    "command -v php",
+    "command -v composer",
+    "systemctl list-unit-files | grep -q php.*-fpm"
+  ],
+  "install": [
+    "apt-get update && apt-get install -y php-fpm php-cli php-common php-mysql php-pgsql php-redis php-xml php-mbstring php-curl php-gd php-zip php-intl unzip",
+    "curl -sS https://getcomposer.org | php -- --install-dir=/usr/local/bin --filename=composer"
+  ],
+  "verify": [
+    "php -v",
+    "php -m",
+    "composer --version"
+  ],
+  "rollback": [
+    "rm -f /usr/local/bin/composer",
+    "apt-get purge -y 'php*-fpm' 'php*-cli'"
+  ],
+  "config_files": [
+    "/etc/php/8.3/fpm/php.ini",
+    "/etc/php/8.3/fpm/pool.d/www.conf",
+    "/etc/php/8.3/cli/php.ini"
+  ],
+  "related": [
+    "php-fpm-pool",
+    "php-zone",
+    "app-drupal",
+    "drupal",
+    "drupal_composer_drush",
+    "extensions"
+  ]
+}

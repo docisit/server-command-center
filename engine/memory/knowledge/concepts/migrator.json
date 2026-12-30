@@ -1,0 +1,21 @@
+{
+  "name": "migrator",
+  "kind": "concepts",
+  "what": "The Server and Site Migrator panel in SCC for importing websites, databases, and mail from Plesk, cPanel, DirectAdmin, Virtualmin, or another SCC fleet server without breaking existing directory layouts.",
+  "where": "Top Navigation Bar -> Migrator -> MigratorPanel",
+  "ui_path": "Top Navigation Bar -> Migrator -> Cross-Panel & Fleet Migration Wizard",
+  "key_ideas": [
+    "Imports web roots, MariaDB/MySQL or PostgreSQL databases, .env files, and TLS certificates from external control panels or SSH hosts",
+    "Preserves the source panel's directory structure (such as /var/www/<domain>/ or /home/<user>/public_html) by recording per-host layout.* facts in the facts table—never moving existing sites unless the admin chooses to",
+    "Updates file ownership (chown) and database credentials in settings.php or .env during import",
+    "Supports pre-flight DNS/port checks and isolated per-subdomain transfers between fleet nodes"
+  ],
+  "common_questions": [
+    {"q": "can I migrate a Drupal or WordPress site from Plesk, cPanel, or Virtualmin?", "a": "Yes. Connect the source server over SSH or upload a panel backup archive in the Migrator panel to import files, databases, and vhost configs."},
+    {"q": "will SCC move my existing Plesk or cPanel folders after migration?", "a": "No. SCC records per-host layout.* facts (such as layout.app_root or layout.static_root) so the copilot and panels use the imported paths as-is unless you choose to reorganize them."},
+    {"q": "what should I verify after migrating a site before switching DNS?", "a": "Verify file ownership, .env or settings.php database credentials, PHP/Node runtime versions, and test the site locally before pointing live DNS."}
+  ],
+  "related": ["site-layout", "backup", "fleet", "domain-name", "sub-domain", "file-manager", "app-drupal"],
+  "related_tools": ["memory.active_facts", "memory.resolve_path", "memory.get_knowledge"],
+  "detect": ["/var/www/", "/home/", "/opt/"]
+}

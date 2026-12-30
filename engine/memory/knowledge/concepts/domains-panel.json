@@ -1,0 +1,45 @@
+{
+  "name": "domains-panel",
+  "kind": "concepts",
+  "what": "The Domains tab and DomainManageCockpit in SCC for adding websites, configuring Nginx reverse proxies or static roots, issuing Let's Encrypt SSL certificates, and managing per-domain layout and environment settings.",
+  "where": "Top Navigation Bar -> Domains -> DomainsPanel / DomainManageCockpit",
+  "ui_path": "Top Navigation Bar -> Domains -> Manage -> DomainManageCockpit",
+  "key_ideas": [
+    "Lists all configured apex domains and subdomains on the active host with SSL status, runtime type, and upstream port or docroot",
+    "Reads per-host layout.* facts (layout.static_root, layout.app_root, layout.drupal_root, layout.nextjs_root, layout.wp_root) from the facts table before proposing paths for new sites",
+    "Creates Nginx server blocks in /etc/nginx/sites-available/ (or conf.d/ on RHEL) and validates with nginx -t before reloading",
+    "Provides one-click Let's Encrypt TLS certificate issuance via Certbot and links directly to File Manager, Environment Variables, and isolated subdomain backups"
+  ],
+  "common_questions": [
+    {
+      "q": "how do I add a new domain or subdomain in SCC?",
+      "a": "Open the Domains tab, click Add Domain, enter the apex domain or subdomain, select static/PHP root or reverse proxy port, and save."
+    },
+    {
+      "q": "where does SCC put files when I create a new site in the Domains panel?",
+      "a": "It checks the host's layout.* facts first\u2014defaulting to /var/www/<domain>/public_html for static sites and /opt/<app>/ for apps unless overridden for that server."
+    },
+    {
+      "q": "how do I enable HTTPS on a domain?",
+      "a": "Confirm the domain's DNS A/AAAA record points to the server IP, then open DomainManageCockpit and trigger Let's Encrypt SSL issuance."
+    }
+  ],
+  "related": [
+    "domain-name",
+    "sub-domain",
+    "site-layout",
+    "domain-env-variables",
+    "nginx-site",
+    "file-manager",
+    "backup"
+  ],
+  "related_tools": [
+    "memory.active_facts",
+    "memory.resolve_path",
+    "memory.get_knowledge"
+  ],
+  "detect": [
+    "/etc/nginx/sites-available/",
+    "/etc/nginx/conf.d/"
+  ]
+}

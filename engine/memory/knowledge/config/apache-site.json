@@ -1,0 +1,44 @@
+{
+  "name": "apache-site",
+  "kind": "config",
+  "what": "Per-domain Apache VirtualHost configuration (/etc/apache2/sites-available/<domain>.conf symlinked to sites-enabled/). Controls DocumentRoot, .htaccess AllowOverride, PHP-FPM socket handler, and TLS certificates.",
+  "where": "/etc/apache2/sites-available/<domain>.conf (symlinked to /etc/apache2/sites-enabled/<domain>.conf)",
+  "detect": [
+    "/etc/apache2/sites-available/",
+    "/etc/apache2/sites-enabled/"
+  ],
+  "key_fields": {
+    "ServerName / ServerAlias": "primary domain and www/subdomain aliases matched by this VirtualHost",
+    "DocumentRoot": "public web folder (e.g. /var/www/<domain>/public_html or /opt/drupal/web)",
+    "AllowOverride": "All is required inside <Directory DocumentRoot> for Drupal and WordPress .htaccess clean URLs; None ignores .htaccess",
+    "Options": "-Indexes prevents directory file listing when no index file exists",
+    "FilesMatch \\.php$": "SetHandler \"proxy:unix:/run/php/php8.3-fpm.sock|fcgi://localhost\" routes PHP execution to isolated PHP-FPM pool",
+    "SSLCertificateFile / SSLCertificateKeyFile": "paths to Let's Encrypt fullchain.pem and privkey.pem"
+  },
+  "common_issues": [
+    "AllowOverride None on a Drupal or WordPress vhost — all subpages return 404 because .htaccess rewrite rules are ignored",
+    "Options +Indexes enabled — exposes directory listings if index.php is missing",
+    "DocumentRoot set to /opt/drupal instead of /opt/drupal/web — exposes composer.json and vendor/ over HTTP",
+    "reloading Apache without running apache2ctl configtest first — syntax errors break site reloads"
+  ],
+  "checks": [
+    "apache2ctl configtest",
+    "apache2ctl -S  # dumps all parsed VirtualHosts, ports, and config file lines",
+    "ls -la /etc/apache2/sites-enabled/"
+  ],
+  "fixes": [
+    {
+      "issue": "Drupal/WordPress clean URLs returning 404",
+      "fix": "set AllowOverride All inside the <Directory> block for DocumentRoot, verify mod_rewrite is enabled (a2enmod rewrite), run apache2ctl configtest, and reload apache2"
+    },
+    {
+      "issue": "directory listing exposed",
+      "fix": "set Options -Indexes +FollowSymLinks in the <Directory> block, run apache2ctl configtest, and reload apache2"
+    }
+  ],
+  "do_not_flag": [
+    "sites-available configs not symlinked into sites-enabled — disabled/staged vhosts are normal",
+    "VirtualHost *:8080 when Apache runs behind an Nginx TLS terminator"
+  ],
+  "related": ["apache", "app-apache", "app-drupal", "php-fpm-pool", "site-layout"]
+}

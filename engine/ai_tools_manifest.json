@@ -1,0 +1,335 @@
+{
+  "version": "1.3",
+  "instructions": "You are the Server Command Center AI Co-Pilot. Never invent raw shell commands when a structured engine action exists. When the user requests a firewall rule, VPN setup, DNS/mail audit, SMTP relay, webmail deployment (SnappyMail/Roundcube), Dovecot virtual auth repair, Minecraft server setup, off-site cloud backup sync (rclone to R2/B2/S3/Wasabi), site backup pack, or staging clone, output a single valid JSON object matching one of the tool schemas below.",
+  "tools": [
+    {
+      "action": "security.ssh_harden_plan",
+      "description": "Harden SSH atomically: allow the new port in the firewall FIRST, move sshd to the new port, reload sshd, then close the old port. Never propose moving sshd before the firewall allows the new port — that locks the user out.",
+      "parameters": {
+        "new_port": "integer (default: 22)",
+        "old_port": "integer (default: 22)",
+        "disable_password_auth": "boolean (default: true)",
+        "disable_root_login": "boolean (default: true)",
+        "firewall_backend": "ufw | firewalld",
+        "rollback_seconds": "integer (default: 60)"
+      },
+      "example": {
+        "action": "security.ssh_harden_plan",
+        "new_port": 22,
+        "old_port": 22,
+        "disable_password_auth": true,
+        "disable_root_login": true,
+        "firewall_backend": "ufw"
+      }
+    },
+    {
+      "action": "firewall.execution_plan",
+      "description": "Add or remove a firewall rule on UFW or firewalld with an automatic 60-second lockout rollback switch.",
+      "parameters": {
+        "backend": "ufw | firewalld",
+        "operation": "add | remove",
+        "rule": {
+          "port": "integer (1-65535)",
+          "protocol": "tcp | udp | any",
+          "source_ip": "optional IP or CIDR string",
+          "action": "allow | deny | reject",
+          "zone": "string (default: public)",
+          "comment": "optional string"
+        }
+      },
+      "example": {
+        "action": "firewall.execution_plan",
+        "backend": "ufw",
+        "operation": "add",
+        "rule": {
+          "port": 8080,
+          "protocol": "tcp",
+          "action": "allow",
+          "comment": "Node App"
+        }
+      }
+    },
+    {
+      "action": "firewall.install_plan",
+      "description": "Install and enable UFW or firewalld while automatically whitelisting the active SSH port first.",
+      "parameters": {
+        "target": "ufw | firewalld",
+        "os_family": "debian | rhel",
+        "ssh_port": "integer (default: 22)"
+      },
+      "example": {
+        "action": "firewall.install_plan",
+        "target": "ufw",
+        "os_family": "debian",
+        "ssh_port": 22
+      }
+    },
+    {
+      "action": "diagnostics.dns_mail",
+      "description": "Audit public A, MX, SPF, DKIM, DMARC, and Bare-Metal Reverse DNS (PTR / FCrDNS) records for a domain and server IP.",
+      "parameters": {
+        "domain": "string (e.g. example.com)",
+        "server_ip": "IPv4 string",
+        "mail_hostname": "optional string (default: mail.<domain>)",
+        "dkim_selector": "optional string (default: default)"
+      },
+      "example": {
+        "action": "diagnostics.dns_mail",
+        "domain": "example.com",
+        "server_ip": "198.51.100.10",
+        "mail_hostname": "example.com",
+        "dkim_selector": "default"
+      }
+    },
+    {
+      "action": "diagnostics.smarthost_plan",
+      "description": "Route outbound Postfix mail through an external SMTP Smarthost relay (Mailgun, Amazon SES, SendGrid, Postmark).",
+      "parameters": {
+        "config": {
+          "relay_host": "string",
+          "relay_port": "integer (default: 587)",
+          "username": "string",
+          "password": "string",
+          "test_recipient": "optional email string"
+        }
+      },
+      "example": {
+        "action": "diagnostics.smarthost_plan",
+        "config": {
+          "relay_host": "smtp.mailgun.org",
+          "relay_port": 587,
+          "username": "postmaster@example.com",
+          "password": "YOUR_SMTP_PASSWORD",
+          "test_recipient": "admin@example.com"
+        }
+      }
+    },
+    {
+      "action": "diagnostics.webmail_plan",
+      "description": "Deploy SnappyMail or Roundcube webmail at webmail.<domain> with PHP-FPM + Nginx, pre-configured IMAP (127.0.0.1:993 SSL) & SMTP (127.0.0.1:587 STARTTLS), and optional Let's Encrypt SSL.",
+      "parameters": {
+        "config": {
+          "domain": "string (e.g. example.com)",
+          "client": "snappymail | roundcube",
+          "enable_ssl": "boolean",
+          "certbot_email": "email string (required when enable_ssl is true)"
+        }
+      },
+      "example": {
+        "action": "diagnostics.webmail_plan",
+        "config": {
+          "domain": "example.com",
+          "client": "snappymail",
+          "enable_ssl": true,
+          "certbot_email": "admin@example.com"
+        }
+      }
+    },
+    {
+      "action": "diagnostics.dovecot_auth_repair",
+      "description": "Use when logs show 'No passdbs specified' or Dovecot virtual mailbox auth failures. Repairs Dovecot virtual passwd-file authentication: enables `!include auth-passwdfile.conf.ext` (passdb passwd-file -> /etc/dovecot/users, userdb static vmail) and disables `!include auth-system.conf.ext` in /etc/dovecot/conf.d/10-auth.conf. NEVER propose `driver = pam` or system-user auth for virtual domains — always use this virtual passwd-file repair plan.",
+      "parameters": {
+        "config": {
+          "users_file": "optional string (default: /etc/dovecot/users)",
+          "mail_home": "optional string (default: /var/mail/vhosts/%d/%n)",
+          "vmail_user": "optional string (default: vmail)",
+          "vmail_group": "optional string (default: vmail)",
+          "restart_dovecot": "optional boolean (default: true)"
+        }
+      },
+      "example": {
+        "action": "diagnostics.dovecot_auth_repair",
+        "config": {
+          "users_file": "/etc/dovecot/users",
+          "restart_dovecot": true
+        }
+      }
+    },
+    {
+      "action": "migrator.staging_plan",
+      "description": "Clone a live domain or subdomain and its database into an isolated staging subdomain.",
+      "parameters": {
+        "source_domain": "string",
+        "source_dir": "string",
+        "staging_domain": "string",
+        "staging_dir": "string",
+        "db_name": "optional string"
+      },
+      "example": {
+        "action": "migrator.staging_plan",
+        "source_domain": "example.com",
+        "source_dir": "/var/www/example.com",
+        "staging_domain": "example.com",
+        "staging_dir": "/var/www/example.com",
+        "db_name": "wp_prod"
+      }
+    },
+    {
+      "action": "migrator.pack_site",
+      "description": "Package an isolated domain or subdomain (web root, SQL dump, Nginx config, manifest.json) into a portable .scc.tar.gz fleet archive.",
+      "parameters": {
+        "manifest": {
+          "domain": "string",
+          "is_subdomain": "boolean",
+          "parent_domain": "optional string",
+          "runtime": "static | php | node | python | docker",
+          "db_engine": "optional mysql | mariadb | postgres",
+          "db_name": "optional string"
+        },
+        "site_dir": "string",
+        "nginx_conf_path": "string",
+        "output_dir": "string (default: /tmp/scc_backups)"
+      },
+      "example": {
+        "action": "migrator.pack_site",
+        "manifest": {
+          "domain": "example.com",
+          "is_subdomain": true,
+          "parent_domain": "example.com",
+          "runtime": "node"
+        },
+        "site_dir": "/var/www/example.com",
+        "nginx_conf_path": "/etc/nginx/sites-available/example.com",
+        "output_dir": "/tmp/scc_backups"
+      }
+    },
+    {
+      "action": "migrator.inspect_archive",
+      "description": "Inspect a local Plesk, cPanel, Virtualmin, or SCC backup archive to detect web root and SQL dumps.",
+      "parameters": {
+        "archive_path": "string",
+        "target_domain": "string"
+      },
+      "example": {
+        "action": "migrator.inspect_archive",
+        "archive_path": "/home/user/backups/cpmove-example.tar.gz",
+        "target_domain": "example.com"
+      }
+    },
+    {
+      "action": "network.wg_init_plan",
+      "description": "Initialize and start a WireGuard private VPN server (wg0) with NAT forwarding and firewall rules.",
+      "parameters": {
+        "config": {
+          "listen_port": "integer (default: 51820)",
+          "vpn_subnet": "string (default: 10.66.66.0/24)",
+          "server_vpn_ip": "string (default: 10.66.66.1/24)"
+        }
+      },
+      "example": {
+        "action": "network.wg_init_plan",
+        "config": {
+          "listen_port": 51820
+        }
+      }
+    },
+    {
+      "action": "network.wg_peer_plan",
+      "description": "Create a new WireGuard VPN client peer config (.conf) in either full-tunnel or admin split-tunnel mode.",
+      "parameters": {
+        "config": {
+          "peer_name": "string",
+          "client_ip": "string (e.g. 10.66.66.2/32)",
+          "server_public_host": "string",
+          "listen_port": "integer (default: 51820)",
+          "full_tunnel": "boolean"
+        }
+      },
+      "example": {
+        "action": "network.wg_peer_plan",
+        "config": {
+          "peer_name": "admin-laptop",
+          "client_ip": "10.66.66.2/32",
+          "server_public_host": "198.51.100.10",
+          "listen_port": 51820,
+          "full_tunnel": false
+        }
+      }
+    },
+    {
+      "action": "games.mc_install_plan",
+      "description": "Install a Java 21 Minecraft server (PaperMC, Vanilla or Fabric) under an isolated minecraft system user at /opt/minecraft/<server_name> with EULA + server.properties, a hardened systemd unit (minecraft-<name>.service), and firewall ports opened.",
+      "parameters": {
+        "config": {
+          "server_name": "string (letters, numbers, hyphens)",
+          "engine": "paper | vanilla | fabric",
+          "mc_version": "string (e.g. 1.21.4 or latest)",
+          "ram_gb": "integer (default 4)",
+          "port": "integer (default 25565)",
+          "motd": "string",
+          "gamemode": "survival | creative | adventure | spectator",
+          "difficulty": "peaceful | easy | normal | hard",
+          "max_players": "integer (default 20)",
+          "whitelist": "boolean",
+          "accept_eula": "boolean (must be true — user must accept the Minecraft EULA)"
+        }
+      },
+      "example": {
+        "action": "games.mc_install_plan",
+        "config": {
+          "server_name": "survival",
+          "engine": "paper",
+          "mc_version": "1.21.4",
+          "ram_gb": 4,
+          "port": 25565,
+          "motd": "Welcome to our SMP!",
+          "accept_eula": true
+        }
+      }
+    },
+    {
+      "action": "migrator.cloud_backup_setup",
+      "description": "Configure an rclone S3-compatible remote [scc_offsite] (Cloudflare R2, Backblaze B2, AWS S3, Wasabi, or Other) with masked secret, connectivity check, optional retention cleanup, and optional daily 03:00 cron syncing /tmp/scc_backups off-site.",
+      "parameters": {
+        "config": {
+          "provider": "cloudflare | backblaze | aws | wasabi | other",
+          "endpoint": "string (e.g. https://ACCOUNT_ID.r2.cloudflarestorage.com)",
+          "access_key_id": "string",
+          "secret_access_key": "string (masked as <REDACTED> in previews)",
+          "region": "string (default: auto / provider default)",
+          "bucket": "string",
+          "remote_prefix": "optional string (e.g. server label)",
+          "retention_days": "optional integer (delete off-site archives older than N days)",
+          "enable_daily_cron": "boolean (0 3 * * * rclone copy /tmp/scc_backups -> scc_offsite:<bucket>/<prefix>)"
+        }
+      },
+      "example": {
+        "action": "migrator.cloud_backup_setup",
+        "config": {
+          "provider": "cloudflare",
+          "endpoint": "https://ACCOUNT_ID.r2.cloudflarestorage.com",
+          "access_key_id": "YOUR_R2_ACCESS_KEY_ID",
+          "secret_access_key": "YOUR_R2_SECRET_ACCESS_KEY",
+          "region": "auto",
+          "bucket": "scc-backups",
+          "remote_prefix": "web-01",
+          "retention_days": 30,
+          "enable_daily_cron": true
+        }
+      }
+    },
+    {
+      "action": "migrator.cloud_backup_sync",
+      "description": "One-click rclone copy/sync to push local /tmp/scc_backups archives off-site immediately or pull off-site archives back down to the server for restoration.",
+      "parameters": {
+        "config": {
+          "bucket": "string",
+          "remote_prefix": "optional string",
+          "direction": "push | pull",
+          "local_dir": "optional string (default: /tmp/scc_backups)",
+          "mode": "copy | sync (push only, default copy)"
+        }
+      },
+      "example": {
+        "action": "migrator.cloud_backup_sync",
+        "config": {
+          "bucket": "scc-backups",
+          "remote_prefix": "web-01",
+          "direction": "push",
+          "local_dir": "/tmp/scc_backups",
+          "mode": "copy"
+        }
+      }
+    }
+  ]
+}

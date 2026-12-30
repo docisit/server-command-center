@@ -1,0 +1,36 @@
+{
+  "name": "app-docker",
+  "kind": "app",
+  "what": "Docker Engine + Docker Compose plugin on Ubuntu/Debian.",
+  "detect": [
+    "command -v docker",
+    "systemctl is-active docker",
+    "snap list docker 2>/dev/null || true"
+  ],
+  "install": [
+    "for pkg in docker.io docker-doc docker-compose docker-compose-v2 podman-docker containerd runc; do apt-get remove -y $pkg 2>/dev/null || true; done",
+    "apt-get update",
+    "DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl gnupg",
+    "install -m 0755 -d /etc/apt/keyrings",
+    ". /etc/os-release && curl -fsSL https://docker.com{ID}/gpg -o /etc/apt/keyrings/docker.asc",
+    "chmod a+r /etc/apt/keyrings/docker.asc",
+    ". /etc/os-release && echo \"deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://docker.com{ID} ${VERSION_CODENAME} stable\" > /etc/apt/sources.list.d/docker.list",
+    "apt-get update",
+    "DEBIAN_FRONTEND=noninteractive apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin",
+    "systemctl enable --now docker"
+  ],
+  "verify": [
+    "docker --version",
+    "docker compose version",
+    "systemctl is-active docker",
+    "docker info --format '{{.ServerVersion}}'"
+  ],
+  "rollback": [
+    "systemctl disable --now docker docker.socket containerd 2>/dev/null || true",
+    "DEBIAN_FRONTEND=noninteractive apt-get remove -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin",
+    "rm -f /etc/apt/sources.list.d/docker.list /etc/apt/keyrings/docker.asc",
+    "apt-get update && apt-get autoremove -y"
+  ],
+  "config_files": ["/etc/docker/daemon.json"],
+  "related": ["docker", "app-nginx", "app-lxc"]
+}

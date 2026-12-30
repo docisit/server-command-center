@@ -1,0 +1,126 @@
+{
+  "name": "postgres",
+  "kind": "config",
+  "what": "PostgreSQL server configuration. Listen addresses, authentication (pg_hba.conf), roles, and the settings that determine who can connect from where. The pg_hba.conf file is the access-control layer; postgresql.conf is the runtime settings.",
+  "where": "/etc/postgresql/<version>/main/postgresql.conf and pg_hba.conf on Ubuntu/Debian; /var/lib/pgsql/data/postgresql.conf and pg_hba.conf on RHEL-family. Version is in the path \u2014 16 on Ubuntu 24.04, 13 on CentOS Stream 9.",
+  "detect": [
+    "/etc/postgresql/",
+    "/var/lib/pgsql/",
+    "/etc/postgresql/16/main/",
+    "/var/lib/pgsql/data/"
+  ],
+  "key_fields": {
+    "listen_addresses": "bind addresses; 'localhost' is correct on a single-host server; '*' exposes the DB to the network",
+    "port": "5432 by default",
+    "ssl": "on/off; should be on if clients connect over a network, off is fine for local socket-only",
+    "ssl_cert_file": "path to the server certificate when ssl is on",
+    "ssl_key_file": "path to the private key when ssl is on",
+    "password_encryption": "scram-sha-256 is the modern default; md5 is legacy",
+    "log_connections": "should be on for audit",
+    "log_disconnections": "should be on for audit",
+    "log_statement": "none by default; 'ddl' or 'mod' for audit",
+    "shared_buffers": "25% of RAM as a starting point",
+    "effective_cache_size": "50-75% of RAM",
+    "work_mem": "per-sort/hash memory; 4MB default is low for analytics",
+    "max_connections": "100 default; raise for app concurrency",
+    "pg_hba.conf": "the access-control file \u2014 one line per connection rule: type, database, user, address, method",
+    "local": "unix socket connection rule (e.g. local all postgres peer)",
+    "host": "TCP connection rule (e.g. host all all 127.0.0.1/32 scram-sha-256)",
+    "peer": "unix socket auth using the OS user \u2014 correct for the postgres superuser on Ubuntu",
+    "scram-sha-256": "modern password auth \u2014 the correct method for TCP connections",
+    "trust": "no authentication \u2014 NEVER use for non-local connections; a finding if present for host all all 0.0.0.0/0",
+    "md5": "legacy password auth \u2014 acceptable if clients require it, otherwise prefer scram-sha-256",
+    "ident": "OS-user-based auth over TCP \u2014 rarely correct on modern systems"
+  },
+  "common_issues": [
+    "listen_addresses = '*' \u2014 DB exposed to the network; set 'localhost'",
+    "pg_hba.conf 'host all all 0.0.0.0/0 trust' \u2014 passwordless remote access; the worst finding",
+    "pg_hba.conf 'host all all 0.0.0.0/0 md5' \u2014 broad remote access; scope to the app IP or keep localhost",
+    "pg_hba.conf 'host all all 127.0.0.1/32 trust' \u2014 local TCP passwordless; use scram-sha-256",
+    "extra superuser roles \u2014 any role with rolsuper = true beyond postgres; audit with \\du",
+    "password_encryption md5 \u2014 legacy; set scram-sha-256",
+    "log_connections off \u2014 no audit trail of who connected",
+    "ssl off with remote clients \u2014 traffic in cleartext; enable ssl",
+    "pg_hba.conf 'host all all ::/0 trust' \u2014 IPv6 equivalent of the 0.0.0.0/0 trust finding",
+    "shared_buffers left at 128MB on a large host \u2014 performance issue, not a security finding",
+    "PGDG version path mismatch \u2014 pg_hba.conf is in /etc/postgresql/<ver>/main/ or /var/lib/pgsql/data/, not both",
+    "no password on a role that has login \u2014 ROLE without PASSWORD when password_encryption is set, the role cannot connect"
+  ],
+  "checks": [
+    "sudo -u postgres psql -c '\\du'",
+    "sudo -u postgres psql -c '\\l'",
+    "sudo -u postgres psql -c 'SHOW listen_addresses;'",
+    "sudo -u postgres psql -c 'SHOW ssl;'",
+    "sudo -u postgres psql -c 'SHOW password_encryption;'",
+    "sudo -u postgres psql -c \"SELECT rolname, rolsuper, rolcreaterole, rolcreatedb, rolcanlogin FROM pg_roles WHERE rolcanlogin;\"",
+    "ss -ltnp | grep :5432",
+    "grep -vE '^\\s*#|^\\s*$' /etc/postgresql/*/main/pg_hba.conf 2>/dev/null || grep -vE '^\\s*#|^\\s*$' /var/lib/pgsql/data/pg_hba.conf",
+    "grep -E '^(listen_addresses|port|ssl|password_encryption|log_connections)' /etc/postgresql/*/main/postgresql.conf 2>/dev/null || grep -E '^(listen_addresses|port|ssl|password_encryption|log_connections)' /var/lib/pgsql/data/postgresql.conf",
+    "systemctl status postgresql --no-pager",
+    "journalctl -u postgresql --since '10 minutes ago' --no-pager"
+  ],
+  "fixes": [
+    {
+      "issue": "listen_addresses *",
+      "fix": "set listen_addresses = 'localhost' in postgresql.conf and restart postgresql"
+    },
+    {
+      "issue": "pg_hba trust from 0.0.0.0/0",
+      "fix": "replace 'trust' with 'scram-sha-256' and scope the source CIDR to the app IP, then reload postgresql"
+    },
+    {
+      "issue": "pg_hba md5 from 0.0.0.0/0",
+      "fix": "scope the source CIDR to the app IP or localhost, then reload postgresql"
+    },
+    {
+      "issue": "pg_hba trust on 127.0.0.1/32",
+      "fix": "change 'trust' to 'scram-sha-256' for host rules, reload postgresql"
+    },
+    {
+      "issue": "extra superusers",
+      "fix": "ALTER ROLE <name> NOSUPERUSER; and verify the role still has what it needs"
+    },
+    {
+      "issue": "password_encryption md5",
+      "fix": "set password_encryption = 'scram-sha-256' in postgresql.conf; users must reset passwords to re-hash"
+    },
+    {
+      "issue": "log_connections off",
+      "fix": "set log_connections = on and log_disconnections = on in postgresql.conf, then reload"
+    },
+    {
+      "issue": "ssl off with remote clients",
+      "fix": "set ssl = on, point ssl_cert_file and ssl_key_file at the certs, and reload"
+    },
+    {
+      "issue": "pg_hba trust from ::/0",
+      "fix": "replace 'trust' with 'scram-sha-256' and scope the IPv6 CIDR, then reload"
+    },
+    {
+      "issue": "PGDG version path mismatch",
+      "fix": "find the actual pg_hba.conf with: sudo -u postgres psql -c 'SHOW hba_file;' \u2014 edit that file, not the one you guessed"
+    },
+    {
+      "issue": "role with login and no password",
+      "fix": "ALTER ROLE <name> WITH PASSWORD '<new>'; or set the role's auth method to peer in pg_hba.conf"
+    }
+  ],
+  "do_not_flag": [
+    "listen_addresses = 'localhost' \u2014 correct on a single-host server",
+    "no remote DB listener \u2014 expected; only local connections",
+    "local all postgres peer in pg_hba.conf \u2014 the Ubuntu default, correct",
+    "Django's own role with full privileges on its own database \u2014 acceptable; the finding is SUPERUSER or broad remote access",
+    "md5 auth on a local-only host \u2014 acceptable if the client requires it; the finding is md5 over a public network",
+    "ssl off when only local socket connections are used \u2014 correct for local-only",
+    "the postgres database and the template databases \u2014 do not audit as user data",
+    "pg_hba.conf 'host all all 127.0.0.1/32 scram-sha-256' \u2014 correct, local TCP only",
+    "IPv6 localhost ::1 rule \u2014 correct alongside the IPv4 127.0.0.1 rule"
+  ],
+  "related": [
+    "mysql-config",
+    "nextjs_django_python_venv",
+    "ubuntu-24.04",
+    "centos-stream-9",
+    "databases"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "name": "ai-copilot",
+  "kind": "concepts",
+  "what": "The built-in AI Co-Pilot in SCC that diagnoses server issues, audits configs, and executes changes safely using a Plan-Diff-Approve workflow backed by stored audit memory and knowledge files.",
+  "where": "Persistent Co-Pilot Drawer / Top Navigation Bar -> AI Co-Pilot",
+  "ui_path": "Top Navigation Bar -> AI Co-Pilot -> Assistant & Execution Drawer",
+  "key_ideas": [
+    "Operates on a strict Plan -> Diff -> Approve safety gate so no command or config edit runs on your server without explicit user confirmation",
+    "Combines structured knowledge cards (config/, app/, concepts/, playbooks/, os/) with live server telemetry and stored audit facts",
+    "Automatically avoids false positives by checking each card's do_not_flag rules (such as hardened SSH on port 22)",
+    "Can audit open files directly from the File Manager with full server context attached",
+    "Supports local models (such as Qwen via Ollama/llama.cpp) as well as cloud API providers"
+  ],
+  "common_questions": [
+    {"q": "can the AI Co-Pilot run commands on my server automatically?", "a": "No. Every proposed command or file edit goes through a Plan -> Diff -> Approve preview and requires your explicit approval before executing over SSH."},
+    {"q": "how does the Co-Pilot know my server's custom ports and setup?", "a": "It reads your server's stored audit memory (active_facts) alongside the structured JSON knowledge base before diagnosing or proposing fixes."},
+    {"q": "how do I review a specific config file with the Co-Pilot?", "a": "Open the file in the File Manager and click 'Audit File with AI' to send the file contents and server audit context to the Co-Pilot."}
+  ],
+  "related": ["audit", "file-manager", "terminal", "sandbox"],
+  "related_tools": ["memory.get_knowledge", "memory.resolve_path", "memory.active_facts"]
+}

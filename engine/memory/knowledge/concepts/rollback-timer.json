@@ -1,0 +1,20 @@
+{
+  "name": "rollback-timer",
+  "kind": "concepts",
+  "what": "The 60-second safety window for connection-affecting changes. After applying a firewall, sshd, fail2ban, or WireGuard change, SCC holds the SSH session open, waits 60 seconds, and reverts to the pre-change state if the session dies or the user does not click Keep.",
+  "where": "Shown as a countdown card after any connection-affecting change; the Keep button is on that card",
+  "ui_path": "Any connection-affecting action -> countdown card -> Keep / Revert",
+  "key_ideas": [
+    "Covers firewall rules, sshd_config changes, fail2ban jails, and WireGuard changes — anything that can sever the SSH session",
+    "The SSH session is held open during the window; if the session dies, the revert runs immediately",
+    "If the window expires without a Keep click, the change is kept by default (or reverted, depending on the setting)",
+    "A pre-change config snapshot is always taken, so even after the window the change can be restored manually"
+  ],
+  "common_questions": [
+    {"q": "does this cover sshd_config?", "a": "Yes. A bad sshd edit locks you out the same way a bad ufw rule does, so the timer covers both."},
+    {"q": "what if I close the app?", "a": "Closing the app during the window triggers the revert — the safe default."},
+    {"q": "what if the server reboots mid-window?", "a": "The pre-change snapshot is still on disk; restore it with backup.config_restore."}
+  ],
+  "related": ["firewall", "ssh-connection", "backup"],
+  "related_tools": ["security.ssh_harden_plan", "firewall.execution_plan", "backup.config_restore"]
+}

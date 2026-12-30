@@ -1,0 +1,33 @@
+{
+  "name": "app-tailscale",
+  "kind": "app",
+  "what": "Tailscale zero-config WireGuard mesh VPN daemon for private SSH, database, and fleet management across NAT/firewalls without opening public ports.",
+  "detect": [
+    "command -v tailscale",
+    "systemctl is-active tailscaled"
+  ],
+  "install": [
+    "curl -fsSL https://tailscale.com | sh",
+    "systemctl enable --now tailscaled"
+  ],
+  "verify": [
+    "tailscale version",
+    "tailscale status"
+  ],
+  "rollback": [
+    "tailscale down",
+    "apt-get purge -y tailscale"
+  ],
+  "config_files": [
+    "/etc/default/tailscaled",
+    "/var/lib/tailscale/tailscaled.state"
+  ],
+  "related": [
+    "app-wireguard",
+    "wireguard",
+    "fleet",
+    "extensions",
+    "ufw-rules",
+    "firewalld-rules"
+  ]
+}

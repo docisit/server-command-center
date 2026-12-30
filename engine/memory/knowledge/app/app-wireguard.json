@@ -1,0 +1,8 @@
+{
+  "id": "app-wireguard",
+  "kind": "app",
+  "detect": ["command -v wg", "/etc/wireguard/wg0.conf"],
+  "uses_tools": ["network.wg_init_plan", "network.wg_peer_plan"],
+  "rules": ["default subnet 10.66.66.0/24 on 51820/udp", "allow split-tunnel 10.66.66.0/24 for admin-only access"],
+  "verify": ["systemctl is-active wg-quick@wg0", "wg show wg0"]
+}

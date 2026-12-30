@@ -1,0 +1,42 @@
+{
+  "name": "extensions",
+  "kind": "config",
+  "what": "SCC extension manifest. Records the one-click installable extensions and their installed state. The copilot reads this to know what is available and what is installed.",
+  "where": "/etc/scc/extensions/ (or the SCC app data dir); the manifest is the extension list, not the system config",
+  "detect": ["/etc/scc/extensions/"],
+  "key_fields": {
+    "id": "extension identifier (nodejs, pm2, redis, k3s, etc.)",
+    "name": "display name",
+    "category": "dns, access, security, devops, or runtime",
+    "installed": "whether the extension is installed on this host",
+    "version": "installed version or detail",
+    "ram_impact": "estimated RAM usage"
+  },
+  "common_issues": [
+    "extension installed but the service is not running",
+    "extension installed but not enabled at boot",
+    "extension installed twice or with a conflicting version",
+    "extension requires a port that the firewall blocks",
+    "extension requires a reboot and was not restarted"
+  ],
+  "checks": [
+    "scan_server_extensions (engine action)",
+    "systemctl status <extension-service>",
+    "ss -ltnp | grep <port>"
+  ],
+  "fixes": [
+    {"issue": "service not running", "fix": "systemctl enable --now <service> and check journalctl -u <service>"},
+    {"issue": "port blocked", "fix": "ufw allow <port>/tcp (or firewall-cmd --permanent --add-port=<port>/tcp && firewall-cmd --reload)"},
+    {"issue": "reboot required", "fix": "schedule a reboot; the extension starts on boot via its systemd unit"}
+  ],
+  "do_not_flag": [
+    "an extension not installed — the user did not ask for it",
+    "a dev extension (ffmpeg, python3, git-server) installed on a dev host — expected",
+    "the extension list is a catalog, not an installed-state finding"
+  ],
+  "related": ["app-docker", "app-lxc", "app-kubernetes", "app-redis", "app-nginx",
+    "app-docker", "app-lxc", "app-kubernetes", "app-redis", "app-nginx",
+    "app-nodejs", "app-pm2", "app-apache", "app-clamav", "app-lynis",
+    "app-trivy", "app-rkhunter", "app-sftp-chroot", "app-git-server",
+    "app-tailscale", "app-ffmpeg", "app-python", "app-php-composer"]
+}

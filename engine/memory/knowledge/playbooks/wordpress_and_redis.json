@@ -1,0 +1,13 @@
+{
+      "id": "wordpress_and_redis",
+      "title": "WordPress Setup, WP-CLI & Redis Object Caching",
+      "tags": ["wordpress", "wp", "wp-cli", "redis", "cache", "caching", "php"],
+      "ui_path": "Domains Tab | Databases Tab | Extensions Tab",
+      "summary": "Deploying WordPress with isolated MySQL/MariaDB and local Redis object caching.",
+      "steps": [
+        "1. Create the domain in Domains Tab (Static/PHP mode) and create a dedicated MySQL/MariaDB database + user in Databases Tab.",
+        "2. Install Redis server (`apt install -y redis-server php-redis`) bound strictly to `127.0.0.1` (`protected-mode yes`).",
+        "3. Use WP-CLI as the site owner user (`sudo -u <site_user> wp core download`, `wp config create`, `wp core install`).",
+        "4. Enable the Redis Object Cache plugin in WordPress pointing to `127.0.0.1:6379`."
+      ]
+    }

@@ -1,0 +1,67 @@
+{
+  "id": "server_onboarding",
+  "title": "New Bare-Metal Server Onboarding",
+  "tags": ["onboarding", "new", "server", "setup", "harden", "fresh", "bare-metal", "ssh", "firewall", "fail2ban", "ubuntu", "centos"],
+  "ui_path": "Top Navigation Bar -> connect a new host; the AI Co-Pilot onboarding card drives the sequence",
+  "summary": "Guided sequence to bring a fresh bare-metal Ubuntu/Debian or RHEL-family server from default to hardened, then install the user's stack. Firewall-first ordering prevents SSH lockout.",
+  "uses_tools": [
+    "security.ssh_harden_plan",
+    "firewall.install_plan",
+    "firewall.execution_plan",
+    "diagnostics.dns_mail",
+    "app-nginx",
+    "app-lxc",
+    "app-docker",
+    "app-mysql",
+    "app-redis",
+    "app-wireguard",
+    "games.mc_install_plan"
+  ],
+  "environment_facts": [
+    "ssh.port=22",
+    "ssh.policy=22_closed_by_design",
+    "layout.static_root=/var/www/<domain>/public_html",
+    "layout.app_root=/opt/<app>"
+  ],
+  "do_not_flag": [
+    "port 22 is closed by design after hardening",
+    "SSH on 22 is correct",
+    "UFW inactive and port 22 allowed before onboarding — this is the default, not a finding",
+    "firewalld active and port 22 allowed before onboarding — this is the default on RHEL family",
+    "PasswordAuthentication yes before onboarding — SCC disables it during onboarding",
+    "PermitRootLogin prohibit-password before onboarding — SCC sets it to no",
+    "the server has no panel — it is bare metal, not managed hosting"
+  ],
+  "steps": [
+    "1. Verify the connection and record the OS: run `uname -a; cat /etc/os-release` through the engine. Store the OS and version in hosts.os. The copilot reads the matching os/*.json profile for package manager, service manager, and firewall default.",
+    "2. Discover the baseline: `ss -ltnp`, `systemctl list-units --type=service --state=running`, `ip a`, `df -h`, `free -m`. Record what is already running so the onboarding does not install duplicates and so later audits compare against it.",
+    "3. Secure SSH with security.ssh_harden_plan: new_port 22, disable_password_auth true, disable_root_login true, firewall_backend matching the OS (ufw on Ubuntu, firewalld on CentOS). This is ONE atomic approval — the engine allows 22 in the firewall first, then moves sshd, then reloads, then closes 22, with rollback on failure. Never split firewall and sshd changes into separate cards.",
+    "4. If the engine cannot execute the atomic plan, fall back to the ordered steps and warn the user: allow 22 in the firewall FIRST, then change sshd Port to 22, then sshd -t and reload sshd, then close 22. The order is mandatory — doing sshd first locks the user out.",
+    "5. Enable the firewall with firewall.install_plan (ssh_port: 22, os_family: debian or rhel). The active SSH port is auto-whitelisted before the firewall is enabled. On Ubuntu this uses ufw; on CentOS firewalld.",
+    "6. Enable Fail2ban: install if missing, set the [sshd] jail port to 22, add the admin IP and 127.0.0.1/8 to ignoreip, set maxretry 3, bantime 1h, backend systemd, banaction iptables-multiport on Ubuntu or firewallcmd-rich-rules on CentOS. Use Security Tab -> FirewallFail2banPanel.",
+    "7. Update the OS: apt-get update && apt-get upgrade -y (Ubuntu) or dnf upgrade -y (CentOS). Reboot only if the kernel was updated and the user approves.",
+    "8. Set hostname, timezone, and NTP so log timestamps are consistent for later audits: hostnamectl set-hostname <name>, timedatectl set-timezone <tz>, systemctl enable --now systemd-timesyncd (Ubuntu) or chronyd (CentOS).",
+    "9. Ask the user what they are deploying: static site, Next.js, Django, WordPress, Drupal, Minecraft, Docker, LXC, Kubernetes. Run only the matching app-* install skill. Do not install anything the user did not ask for.",
+    "10. After installs, run a Full Audit to confirm: no unexpected listening ports, firewall active, fail2ban sshd jail active on 22, SSH key-only auth, no failed services. Report the result and end the onboarding."
+  ],
+  "verify": [
+    "ss -ltnp | grep :22",
+    "ss -ltnp | grep :22  # expect no listener after hardening",
+    "ufw status verbose  # Ubuntu; expect active, 22 allowed, 22 denied",
+    "firewall-cmd --state  # CentOS; expect running",
+    "firewall-cmd --list-ports  # CentOS; expect 22/tcp",
+    "fail2ban-client status sshd",
+    "sshd -t",
+    "systemctl --failed",
+    "getenforce  # CentOS; expect Enforcing",
+    "unattended-upgrade --dry-run  # Ubuntu; confirm unattended-upgrades is active"
+  ],
+  "rollback": [
+    "If onboarding fails at the SSH step, the atomic security.ssh_harden_plan rolls back to the old port and reopens it.",
+    "If the firewall step fails, firewall.install_plan does not enable the firewall until the SSH port is confirmed allowed.",
+    "If a later step fails, the pre-change config snapshots remain on disk for backup.config_restore.",
+    "The user can stop the onboarding at any step and the server is left in a consistent state — no half-applied SSH or firewall changes."
+  ],
+  "related": ["ssh_hardened_port_and_fail2ban_audit", "ui_navigation_overview", "ubuntu-24.04", "centos-stream-9", "sshd-config", "ufw-rules", "firewalld-rules", "fail2ban-jail"],
+  "version": "1.1"
+}

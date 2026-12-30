@@ -1,0 +1,19 @@
+{
+  "name": "fleet",
+  "kind": "concepts",
+  "what": "The multi-server Fleet management panel in SCC for grouping VPS and dedicated nodes, monitoring live resource health, running cross-server commands, and transferring files or sites between hosts.",
+  "where": "Top Navigation Bar -> Fleet -> FleetPanel",
+  "ui_path": "Top Navigation Bar -> Fleet -> Multi-Server Inventory & Operations",
+  "key_ideas": [
+    "Manages multiple Ubuntu and RHEL/CentOS servers from one control plane using isolated SSH credentials per node",
+    "Displays live CPU, RAM, disk, load average, OS profile, and audit health badges across all connected nodes",
+    "Supports Fleet Transfer for moving archives, backups, and websites directly between managed servers",
+    "Allows switching the active server context across Terminal, File Manager, Domains, and AI Co-Pilot with one click"
+  ],
+  "common_questions": [
+    {"q": "how do I add another server to SCC?", "a": "Open the Fleet panel, click Add Server, enter the host IP, SSH port (e.g. 22), admin username, and SSH key, and run the connection test."},
+    {"q": "can I move a website from one server in my fleet to another?", "a": "Yes. Use the Migrator or Fleet Transfer feature to package and transfer the site files, database dump, and Nginx config directly between fleet nodes."}
+  ],
+  "related": ["migrator", "backup", "wireguard", "audit"],
+  "related_tools": ["memory.active_facts", "memory.get_knowledge"]
+}

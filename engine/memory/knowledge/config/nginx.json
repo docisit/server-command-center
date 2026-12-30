@@ -1,0 +1,146 @@
+{
+  "name": "nginx",
+  "kind": "config",
+  "what": "Global Nginx configuration in /etc/nginx/nginx.conf. Worker processes, connection limits, gzip, keepalive, security headers, rate limiting zones, SSL defaults, and log format. The per-site server blocks live in sites-available/sites-enabled and are covered by nginx-site.",
+  "where": "/etc/nginx/nginx.conf (the main file); /etc/nginx/conf.d/*.conf (drop-ins included by nginx.conf); /etc/nginx/snippets/ (reusable fragments); /etc/nginx/mime.types",
+  "detect": [
+    "/etc/nginx/nginx.conf",
+    "/etc/nginx/conf.d/"
+  ],
+  "key_fields": {
+    "worker_processes": "auto (one per CPU) is correct; a hardcoded number is usually wrong",
+    "worker_connections": "per-worker connection limit; 1024 is the default, 4096-8192 for busy servers",
+    "keepalive_timeout": "seconds a keepalive connection stays open; 65 is common",
+    "client_max_body_size": "max upload size; 1m default is too small for most apps; set per server block",
+    "client_body_timeout": "seconds to wait for the request body; 12 is common",
+    "client_header_timeout": "seconds to wait for request headers; 12 is common",
+    "send_timeout": "seconds to wait before closing a slow connection; 10-30",
+    "server_tokens": "off hides the Nginx version in responses and error pages; should be off",
+    "gzip": "on/off; on is standard; gzip_types should include text/css text/javascript application/json",
+    "gzip_comp_level": "1-9; 5-6 is a good balance",
+    "gzip_min_length": "1024 is the usual minimum to avoid compressing tiny responses",
+    "ssl_protocols": "TLSv1.2 TLSv1.3 only; never include SSLv3/TLSv1/TLSv1.1",
+    "ssl_ciphers": "a modern list; the Mozilla intermediate cipher list is a good default",
+    "ssl_prefer_server_ciphers": "on",
+    "ssl_session_cache": "shared:SSL:10m",
+    "ssl_session_timeout": "10m",
+    "add_header": "security headers: X-Content-Type-Options nosniff, X-Frame-Options SAMEORIGIN, Referrer-Policy strict-origin-when-cross-origin, Strict-Transport-Security (on HTTPS only); add_header inside http{} applies to all server blocks",
+    "limit_req_zone": "rate limit zone definition: key $binary_remote_addr, zone name:size, rate N r/s; then limit_req in a location",
+    "limit_conn_zone": "connection limit zone definition; then limit_conn in a location",
+    "limit_req_status": "429 is the correct status; default 503 is confusing",
+    "log_format": "the log format; 'combined' is the default; add $request_time and $upstream_response_time for perf debugging",
+    "access_log / error_log": "paths; /var/log/nginx/access.log and error.log; should be rotated by logrotate",
+    "include": "/etc/nginx/conf.d/*.conf and /etc/nginx/sites-enabled/*; the include order matters",
+    "user": "www-data on Ubuntu/Debian; nginx on RHEL-family"
+  },
+  "common_issues": [
+    "server_tokens on \u2014 Nginx version leaked in headers and error pages",
+    "ssl_protocols includes TLSv1 or TLSv1.1 \u2014 deprecated, insecure",
+    "ssl_protocols missing TLSv1.3 \u2014 should include it",
+    "no gzip \u2014 large text responses sent uncompressed",
+    "gzip on but gzip_types missing application/json \u2014 JSON APIs not compressed",
+    "no security headers \u2014 X-Content-Type-Options, X-Frame-Options, Referrer-Policy, HSTS missing",
+    "add_header missing 'always' \u2014 headers are not added to 4xx/5xx responses",
+    "add_header inside a location block without repeating it at the server block level \u2014 inherited rules are replaced, not merged",
+    "HSTS header on an HTTP-only server \u2014 browsers ignore it, but it is a mistake; only set Strict-Transport-Security on HTTPS server blocks",
+    "no limit_req_zone for /login or /api \u2014 brute-force and scraping protection missing",
+    "limit_req without limit_req_status 429 \u2014 clients get 503 and may retry in a loop",
+    "worker_processes hardcoded to 1 \u2014 underutilizes the CPU",
+    "worker_connections too low for the traffic \u2014 nginx returns 'worker_connections are not enough'",
+    "keepalive_timeout 0 \u2014 every request opens a new connection; slow",
+    "client_max_body_size 1m default \u2014 uploads over 1 MB fail with 413",
+    "log_format default \u2014 no $request_time, so slow requests are invisible",
+    "include order wrong \u2014 conf.d/*.conf included after sites-enabled can override defaults"
+  ],
+  "checks": [
+    "nginx -t  # syntax check before reload",
+    "nginx -V  # compile-time options and version",
+    "nginx -T  # full config dump with includes expanded; the authoritative view",
+    "systemctl status nginx --no-pager",
+    "curl -I https://<domain>  # check headers: Server, Strict-Transport-Security, X-Frame-Options, X-Content-Type-Options, Referrer-Policy",
+    "ss -ltnp | grep -E ':(80|443)'",
+    "grep -nE '^(worker_processes|worker_connections|server_tokens|ssl_protocols|gzip|add_header|limit_req)' /etc/nginx/nginx.conf",
+    "nginx -T 2>/dev/null | grep -E 'server_tokens|ssl_protocols|Strict-Transport-Security'"
+  ],
+  "fixes": [
+    {
+      "issue": "server_tokens on",
+      "fix": "set server_tokens off; in the http{} block and nginx -t && systemctl reload nginx"
+    },
+    {
+      "issue": "ssl_protocols includes TLSv1 or TLSv1.1",
+      "fix": "set ssl_protocols TLSv1.2 TLSv1.3; in the http{} block and reload"
+    },
+    {
+      "issue": "ssl_protocols missing TLSv1.3",
+      "fix": "add TLSv1.3 to ssl_protocols and reload"
+    },
+    {
+      "issue": "no security headers",
+      "fix": "add in the http{} block: add_header X-Content-Type-Options nosniff always; add_header X-Frame-Options SAMEORIGIN always; add_header Referrer-Policy strict-origin-when-cross-origin always; then reload"
+    },
+    {
+      "issue": "add_header missing always",
+      "fix": "add the 'always' keyword so headers are sent on 4xx/5xx too"
+    },
+    {
+      "issue": "add_header in location replaces server-level",
+      "fix": "repeat the header in the location block or move the header to the server block"
+    },
+    {
+      "issue": "HSTS on HTTP-only server",
+      "fix": "remove Strict-Transport-Security from HTTP server blocks; add only on HTTPS blocks"
+    },
+    {
+      "issue": "no rate limiting",
+      "fix": "add limit_req_zone $binary_remote_addr zone=login:10m rate=5r/m; in http{}, then limit_req zone=login burst=5 nodelay; and limit_req_status 429; in the login location"
+    },
+    {
+      "issue": "limit_req without status 429",
+      "fix": "add limit_req_status 429; in the http{} block"
+    },
+    {
+      "issue": "worker_processes 1",
+      "fix": "set worker_processes auto; and reload"
+    },
+    {
+      "issue": "worker_connections too low",
+      "fix": "set worker_connections 4096; (or 8192) in events{} and reload"
+    },
+    {
+      "issue": "keepalive_timeout 0",
+      "fix": "set keepalive_timeout 65; and reload"
+    },
+    {
+      "issue": "client_max_body_size 1m",
+      "fix": "set client_max_body_size 10m; (or higher per app) in the server block"
+    },
+    {
+      "issue": "no gzip",
+      "fix": "add gzip on; gzip_types text/plain text/css application/json application/javascript; gzip_comp_level 5; gzip_min_length 1024; and reload"
+    },
+    {
+      "issue": "include order wrong",
+      "fix": "check the include lines in nginx.conf; sites-enabled should be included after conf.d if site blocks should override conf.d defaults"
+    }
+  ],
+  "do_not_flag": [
+    "default log_format combined \u2014 acceptable unless $request_time is needed for perf debugging",
+    "gzip off on an internal-only server or a server serving only pre-compressed content \u2014 acceptable",
+    "no rate limiting on a low-traffic server \u2014 not a finding; the finding is a missing limit on a public login or API",
+    "worker_processes auto \u2014 correct; a fixed number matching the CPU count is also correct",
+    "no Strict-Transport-Security on HTTP-only server blocks \u2014 correct; HSTS is HTTPS-only",
+    "access_log to /var/log/nginx/access.log \u2014 the Ubuntu/Debian default",
+    "error_log to /var/log/nginx/error.log \u2014 the Ubuntu/Debian default",
+    "user www-data on Ubuntu or nginx on RHEL \u2014 correct per OS",
+    "TLSv1.2 only without TLSv1.3 on an old Nginx build \u2014 acceptable; the finding is TLSv1 or TLSv1.1"
+  ],
+  "related": [
+    "nginx-site",
+    "app-nginx",
+    "ubuntu-24.04",
+    "centos-stream-9",
+    "nextjs_django_python_venv",
+    "drupal_composer_drush"
+  ]
+}

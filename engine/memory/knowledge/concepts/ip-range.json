@@ -1,0 +1,34 @@
+{
+  "name": "ip-range",
+  "kind": "concepts",
+  "what": "Multi-IP and CIDR block management on Linux servers via Netplan or NetworkManager for binding dedicated public IPs to specific domains, mail servers, or containers.",
+  "where": "Top Navigation Bar -> Network / IPs -> IP Range Manager",
+  "ui_path": "Top Navigation Bar -> Network -> Public IPs & Netplan CIDR Blocks",
+  "key_ideas": [
+    "Configures additional IPv4 addresses, CIDR blocks (/29, /28), and IPv6 addresses on the server's network interface via Netplan",
+    "Allows binding a dedicated public IP to outbound Postfix mail or isolating high-priority domains from shared IPs",
+    "Validates IP assignment on the interface (ip addr) before Nginx binds to a specific IP, preventing Nginx bind error 99",
+    "Applies network changes safely with rollback protection so a bad gateway or netmask does not lock out SSH"
+  ],
+  "common_questions": [
+    {
+      "q": "why did Nginx fail with 'bind() failed (99: Cannot assign requested address)'?",
+      "a": "The Nginx server block is configured to listen on a public IP that has not been added to the server's network interface yet. Add the IP in Netplan / IP Range Manager first."
+    },
+    {
+      "q": "how do I assign a dedicated IP to outbound email?",
+      "a": "Add the secondary public IP to the server interface, set smtp_bind_address in Postfix main.cf, and ensure that IP has matching PTR, SPF, and firewall rules."
+    }
+  ],
+  "related": [
+    "nginx-site",
+    "postfix-main",
+    "domain-name",
+    "sub-domain",
+    "fleet"
+  ],
+  "related_tools": [
+    "memory.active_facts",
+    "memory.get_knowledge"
+  ]
+}

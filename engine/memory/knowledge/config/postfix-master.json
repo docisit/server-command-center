@@ -1,0 +1,62 @@
+{
+  "name": "postfix-master",
+  "kind": "config",
+  "what": "Postfix master.cf — the service definitions. Defines which SMTP ports Postfix listens on (25, 465, 587), the submission service, and the Dovecot integration.",
+  "where": "/etc/postfix/master.cf",
+  "detect": ["/etc/postfix/master.cf"],
+  "key_fields": {
+    "smtp inet": "port 25 — inbound mail from other servers",
+    "submission inet": "port 587 — authenticated mail submission (STARTTLS)",
+    "smtps inet": "port 465 — SMTPS (TLS from the start); often commented out",
+    "pickup": "mail pickup service — internal",
+    "cleanup": "mail cleanup service — internal",
+    "qmgr": "queue manager — internal",
+    "bounce": "internal delivery status notification service",
+    "defer": "internal deferred mail status service",
+    "trace": "internal delivery trace service",
+    "local": "internal local Unix mailbox delivery agent",
+    "virtual": "internal virtual mailbox delivery agent",
+    "lmtp": "internal LMTP client for Dovecot mailbox delivery",
+    "anvil": "internal connection and rate-limiting service",
+    "scache": "internal SMTP connection cache service",
+    "chroot": "chroot column — y or n; chroot is hardened but complicates some setups",
+    "-o smtpd_tls_security_level=encrypt": "submission-only option — force STARTTLS on 587",
+    "-o smtpd_sasl_auth_enable=yes": "submission-only option — require SASL auth on 587",
+    "-o smtpd_client_restrictions=permit_sasl_authenticated,reject": "submission-only — reject unauthenticated clients on 587"
+  },
+  "common_issues": [
+    "submission service commented out — users cannot send mail via 587",
+    "smtp on port 25 missing reject_unauth_destination in main.cf smtpd_recipient_restrictions — open relay risk",
+    "smtps on 465 commented out — some mail clients require SMTPS",
+    "submission with no smtpd_tls_security_level=encrypt — plaintext submission",
+    "chroot y with a missing /var/spool/postfix/etc/resolv.conf — DNS fails inside the chroot",
+    "duplicate service definitions — Postfix warns and the second is ignored",
+    "Dovecot SASL socket not wired — smtpd_sasl_path in main.cf does not match the master.cf socket",
+    "submission service missing -o smtpd_sasl_auth_enable=yes — unauthenticated submission allowed"
+  ],
+  "checks": [
+    "postconf -M  # show the master.cf service table",
+    "postconf -n  # main.cf non-defaults",
+    "grep -E '^(smtp|submission|smtps)' /etc/postfix/master.cf",
+    "ss -ltnp | grep -E ':(25|465|587)\\b'",
+    "systemctl status postfix --no-pager",
+    "journalctl -u postfix --since '10 minutes ago' --no-pager"
+  ],
+  "fixes": [
+    {"issue": "submission commented out", "fix": "uncomment the submission inet line, add -o smtpd_tls_security_level=encrypt -o smtpd_sasl_auth_enable=yes -o smtpd_client_restrictions=permit_sasl_authenticated,reject, then postfix reload"},
+    {"issue": "smtps commented out", "fix": "uncomment the smtps inet line if clients need SMTPS; ensure the TLS cert in main.cf"},
+    {"issue": "submission no TLS", "fix": "add -o smtpd_tls_security_level=encrypt on the submission line, then postfix reload"},
+    {"issue": "submission missing SASL auth", "fix": "add -o smtpd_sasl_auth_enable=yes and -o smtpd_client_restrictions=permit_sasl_authenticated,reject under the submission/submissions service, run postfix check, then postfix reload"},
+    {"issue": "duplicate service definitions", "fix": "run postconf -M to identify duplicate service/type entries, comment out or merge the duplicate block in master.cf, run postfix check, then postfix reload"},
+    {"issue": "outbound mail not DKIM signed", "fix": "add -o milter_macro_daemon_name=ORIGINATING to both submission (587) and submissions (465) blocks in master.cf, run postfix check, then postfix reload"}
+    ],
+  "do_not_flag": [
+    "smtp inet without -o smtpd_sasl_auth_enable=yes — correct; SASL auth belongs on 587/465, not port 25 (which receives external MTA mail)",
+    "smtp inet without -o smtpd_tls_security_level=encrypt — correct; RFC 3207 requires port 25 to allow opportunistic TLS ('may') so external servers without TLS can still deliver",
+    "submissions inet instead of smtps inet — valid; Postfix 3.0+ renamed smtps to submissions in /etc/services and master.cf",
+    "chroot column set to '-' — valid; hyphen uses Postfix's built-in default (usually 'y' on Debian/Ubuntu, 'n' on RHEL/CentOS)",
+    "chroot column set to 'n' — acceptable and often preferred on modern Ubuntu/CentOS setups to avoid stale /var/spool/postfix/etc/resolv.conf issues",
+    "smtps/submissions commented out on an outbound-only relay — acceptable when clients only use port 587"
+  ],
+  "related": ["postfix-main", "email_dovecot_ptr_smarthost", "ubuntu-24.04", "centos-stream-9", "dns-zone"]
+}

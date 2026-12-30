@@ -1,0 +1,69 @@
+{
+  "name": "systemd-unit",
+  "kind": "config",
+  "what": "systemd service unit configuration. Defines how a service starts, runs, restarts, and its dependencies. The journal for a unit is read with journalctl -u <unit>.",
+  "where": "/etc/systemd/system/<unit>.service (admin-created) and /lib/systemd/system/<unit>.service (package-installed); drop-ins in /etc/systemd/system/<unit>.service.d/*.conf",
+  "detect": ["/etc/systemd/system/", "/lib/systemd/system/", "/usr/lib/systemd/system/"],
+  "key_fields": {
+    "Unit": "unit metadata — Description, After, Requires, Wants, Before",
+    "Service": "the service body — Type (simple, forking, notify, oneshot), ExecStart, ExecReload, ExecStop, Restart, RestartSec, User, Group, WorkingDirectory, Environment, EnvironmentFile",
+    "Install": "WantedBy (multi-user.target is the usual), RequiredBy, Alias",
+    "Type": "simple (foreground), forking (daemonizes), notify (sd_notify), oneshot (run once), exec (exec'd)",
+    "Restart": "no, on-success, on-failure, always, on-abnormal, on-abort, on-watchdog; on-failure is the common default",
+    "RestartSec": "seconds to wait before restart; 5 is common",
+    "User": "run-as user; never root for an app service if a dedicated user exists",
+    "WorkingDirectory": "cwd for ExecStart; required for apps that read relative paths",
+    "EnvironmentFile": "path to an env file; /etc/default/<name> or /etc/sysconfig/<name> is the convention",
+    "After": "ordering — network.target, network-online.target, mysql.service",
+    "WantedBy": "target that pulls the unit in — multi-user.target is the standard"
+  },
+  "common_issues": [
+    "Type simple with a daemonizing ExecStart — systemd loses track; use Type forking or make the app foreground",
+    "Restart not set — a crash leaves the service down until manual start",
+    "User root for an app service — unnecessary privilege; create a dedicated user",
+    "WorkingDirectory missing — the app reads the wrong files or fails on relative paths",
+    "EnvironmentFile missing — secrets not loaded; the app fails on startup",
+    "After network.target with Type simple and a network bind — race on boot; use network-online.target",
+    "drop-in override silently replacing a package setting — check /etc/systemd/system/<unit>.service.d/",
+    "ExecStart path not absolute — systemd requires an absolute path",
+    "no [Install] section — the unit cannot be enabled; systemctl enable fails",
+    "WantedBy wrong target — the unit is enabled but never starts at boot",
+    "Environment= with a multi-word value not quoted — systemd splits on whitespace",
+    "the unit file edited but not daemon-reloaded — systemctl daemon-reload required before restart"
+  ],
+  "checks": [
+    "systemctl status <unit> --no-pager",
+    "systemctl cat <unit>",
+    "systemctl show <unit>",
+    "systemctl list-dependencies <unit>",
+    "systemctl daemon-reload  # after editing a unit file",
+    "journalctl -u <unit> --since '10 minutes ago' --no-pager",
+    "systemd-analyze verify /etc/systemd/system/<unit>.service",
+    "systemd-analyze blame  # boot time per unit"
+  ],
+  "fixes": [
+    {"issue": "Type simple with daemonizing ExecStart", "fix": "set Type=forking or run the app in foreground with Type=simple"},
+    {"issue": "Restart not set", "fix": "add Restart=on-failure and RestartSec=5 in [Service], then systemctl daemon-reload && systemctl restart <unit>"},
+    {"issue": "User root for app service", "fix": "create a dedicated user and set User=<user> in [Service], then daemon-reload && restart"},
+    {"issue": "WorkingDirectory missing", "fix": "add WorkingDirectory=/path/to/app in [Service], then daemon-reload && restart"},
+    {"issue": "EnvironmentFile missing", "fix": "add EnvironmentFile=/etc/default/<name> and create the file with the secrets, then daemon-reload && restart"},
+    {"issue": "After network.target race", "fix": "change to After=network-online.target and Wants=network-online.target, then daemon-reload"},
+    {"issue": "drop-in override", "fix": "audit /etc/systemd/system/<unit>.service.d/*.conf and merge or remove; then daemon-reload"},
+    {"issue": "ExecStart not absolute", "fix": "use the full path (e.g. /usr/bin/node), then daemon-reload && restart"},
+    {"issue": "no [Install] section", "fix": "add [Install] WantedBy=multi-user.target, then systemctl daemon-reload && systemctl enable <unit>"},
+    {"issue": "WantedBy wrong target", "fix": "set WantedBy=multi-user.target, then daemon-reload && enable"},
+    {"issue": "Environment= multi-word unquoted", "fix": "quote the value: Environment=\"NAME=value with spaces\""},
+    {"issue": "unit edited not daemon-reloaded", "fix": "systemctl daemon-reload then systemctl restart <unit>"}
+  ],
+  "do_not_flag": [
+    "Type=simple for a foreground process — correct",
+    "Restart=on-failure — correct default",
+    "User=root on a system service that needs it (e.g. sshd, nginx master) — correct; the finding is an app service running as root",
+    "WantedBy=multi-user.target — correct for a standard server service",
+    "EnvironmentFile not present for a service with no secrets — correct",
+    "the unit in /lib/systemd/system/ — package-installed, correct; /etc/systemd/system/ is for admin overrides",
+    "a drop-in in /etc/systemd/system/<unit>.service.d/ — correct override path",
+    "journalctl -u <unit> — the correct way to read a unit's log; not a file path"
+  ],
+  "related": ["ubuntu-24.04", "centos-stream-9", "nginx-site", "fail2ban-jail", "mysql-config", "postgres", "redis"]
+}

@@ -1,0 +1,49 @@
+{
+  "stem": "wireguard_vpn_and_user_isolation",
+  "title": "WireGuard Mesh VPN, SFTP Chroot & Linux User Isolation",
+  "summary": "Configure WireGuard tunnels (wg0), troubleshoot peer handshakes, and enforce Linux user isolation with key-only SSH and chrooted SFTP.",
+  "ui_path": "Top Navigation Bar -> Network / Users -> WireGuardVpnPanel & UserManagementPanel",
+  "tags": [
+    "wireguard",
+    "wg0",
+    "vpn",
+    "mesh",
+    "swarm",
+    "peer",
+    "handshake",
+    "51820",
+    "user",
+    "users",
+    "sftp",
+    "chroot",
+    "sudo",
+    "isolation",
+    "permissions"
+  ],
+  "uses_tools": [
+    "memory.get_knowledge",
+    "memory.active_facts"
+  ],
+  "do_not_flag": [
+    "wg0 interface listening on UDP 51820 with no TCP listener \u2014 WireGuard is strictly UDP",
+    "chrooted SFTP home directory owned by root:root with 0755 permissions \u2014 mandatory OpenSSH ChrootDirectory security requirement"
+  ],
+  "steps": [
+    "1. For WireGuard tunnels, inspect wg show to verify latest handshake timestamps, transfer counters, and AllowedIPs routing.",
+    "2. Confirm UDP port 51820 is allowed in UFW/firewalld and check net.ipv4.ip_forward=1 if the node routes traffic between peers.",
+    "3. For user isolation, verify each website or app runs under its own non-root Linux owner rather than root.",
+    "4. For chrooted SFTP users (sftpusers group), confirm the chroot home directory is owned by root:root (chmod 755) with a writable subfolder owned by the SFTP user."
+  ],
+  "verify": [
+    "wg show 2>/dev/null || true",
+    "ufw status | grep 51820 || firewall-cmd --list-ports | grep 51820 || true"
+  ],
+  "related": [
+    "wireguard",
+    "app-wireguard",
+    "users",
+    "app-sftp-chroot",
+    "sshd-config",
+    "fleet"
+  ]
+}

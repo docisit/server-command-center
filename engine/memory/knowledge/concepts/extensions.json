@@ -1,0 +1,18 @@
+{
+  "name": "extensions",
+  "kind": "concepts",
+  "what": "The Extensions / App Catalog panel in SCC for detecting, installing, verifying, and rolling back server software stacks defined in the app/ registry.",
+  "where": "Top Navigation Bar -> Extensions -> ExtensionsPanel",
+  "ui_path": "Top Navigation Bar -> Extensions -> Installable Server Stack Catalog",
+  "key_ideas": [
+    "Maps directly to the app/ knowledge definitions (app-nginx, app-docker, app-mysql, app-postgresql, app-redis, app-drupal, app-nextjs, app-wireguard, app-lxc, app-kubernetes)",
+    "Runs each app's detect commands first so already-installed services show as Installed rather than re-running setup",
+    "Executes install commands followed by verify checks over SSH, and exposes clean rollback procedures if needed"
+  ],
+  "common_questions": [
+    {"q": "how does SCC know if Nginx, Docker, or MariaDB is already installed on my server?", "a": "The Extensions panel runs the detect checks from each app's definition over SSH and marks detected stacks as installed."},
+    {"q": "where do I install Redis, PostgreSQL, or WireGuard in SCC?", "a": "Open the Extensions panel from the top navigation bar, select the stack card, and click Install."}
+  ],
+  "related": ["app-nginx", "app-docker", "app-mysql", "app-postgresql", "app-redis", "app-wireguard", "sandbox"],
+  "related_tools": ["memory.get_knowledge", "memory.active_facts"]
+}

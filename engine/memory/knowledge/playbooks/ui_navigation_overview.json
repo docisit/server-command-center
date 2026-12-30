@@ -1,0 +1,13 @@
+{
+      "id": "ui_navigation_overview",
+      "title": "Server Command Center UI Map & First-Time Setup",
+      "tags": ["help", "overview", "where", "tab", "start", "new", "server", "setup"],
+      "ui_path": "Top Navigation Bar: Domains | Users | Databases | Mail | Files | Security | Extensions | Minecraft | AI Co-Pilot",
+      "summary": "Complete map of where every tool lives in Server Command Center.",
+      "steps": [
+        "1. Security Tab -> FirewallFail2banPanel: Detect/enable UFW or firewalld (active SSH port is auto-protected) and sync Fail2ban + Botnet blocklist.",
+        "2. Domains Tab -> DomainInventoryPanel: Click '+ Add Website/Subdomain' to bind an IP, isolate a Linux owner user, and scaffold Static/PHP, App Proxy, or Import.",
+        "3. Mail Tab -> MailServerPanel + VirtualMailManager + DnsMailDiagnosticsPanel + SmarthostRelayCard: Install Postfix/Dovecot/OpenDKIM, create mailboxes, check bare-metal PTR, or enable SMTP Smarthost.",
+        "4. Files Tab -> CronBackupPanel + MigrationStagingPanel + CloudBackupSyncCard: Schedule cron backups, pack isolated .scc.tar.gz subdomain bundles, transfer across fleet, or sync to S3/R2."
+      ]
+    }

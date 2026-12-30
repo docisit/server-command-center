@@ -1,0 +1,34 @@
+{
+  "name": "app-postgresql",
+  "kind": "app",
+  "what": "PostgreSQL relational database server used by Next.js, Django, Python, and custom backend apps.",
+  "detect": [
+    "command -v psql",
+    "systemctl is-active postgresql",
+    "test -d /etc/postgresql"
+  ],
+  "install": [
+    "apt-get update && apt-get install -y postgresql postgresql-contrib",
+    "systemctl enable --now postgresql"
+  ],
+  "verify": [
+    "psql --version",
+    "pg_isready -h 127.0.0.1 -p 5432",
+    "systemctl status postgresql --no-pager"
+  ],
+  "rollback": [
+    "systemctl stop postgresql",
+    "apt-get purge -y postgresql postgresql-contrib"
+  ],
+  "config_files": [
+    "/etc/postgresql/16/main/postgresql.conf",
+    "/etc/postgresql/16/main/pg_hba.conf"
+  ],
+  "related": [
+    "postgres",
+    "app-nextjs",
+    "nextjs_django_python_venv",
+    "backup",
+    "databases"
+  ]
+}

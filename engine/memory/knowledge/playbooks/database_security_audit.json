@@ -1,0 +1,56 @@
+{
+  "stem": "database_security_audit",
+  "title": "PostgreSQL & MariaDB/MySQL Security & Privilege Audit",
+  "summary": "Audit PostgreSQL and MariaDB/MySQL bind addresses, pg_hba.conf and user@host authentication rules, password hashing, least-privilege grants, and firewall port exposure (5432/3306).",
+  "ui_path": "Top Navigation Bar -> Databases -> Database & DB Users Panel -> Audit DB Security with Co-Pilot",
+  "tags": [
+    "database",
+    "databases",
+    "postgresql",
+    "postgres",
+    "mysql",
+    "mariadb",
+    "privileges",
+    "grants",
+    "pg_hba",
+    "bind-address",
+    "listen_addresses",
+    "5432",
+    "3306",
+    "users",
+    "security",
+    "audit"
+  ],
+  "uses_tools": [
+    "memory.get_knowledge",
+    "memory.active_facts",
+    "memory.resolve_path"
+  ],
+  "do_not_flag": [
+    "listen_addresses = 'localhost' or bind-address = 127.0.0.1 \u2014 secure default binding",
+    "local all postgres peer in pg_hba.conf \u2014 standard Ubuntu/Debian Unix socket auth",
+    "SSH port 22 or Fail2ban jails \u2014 unrelated to database configuration unless ports 5432/3306 are publicly exposed",
+    "do NOT invent fake [SCC_ENGINE_ACTION] names like action='review' \u2014 only emit real manifest actions or read-only shell diagnostics"
+  ],
+  "steps": [
+    "1. Load config/postgres.json, config/mysql-config.json, and concepts/databases.json via memory.get_knowledge to check approved rules and do_not_flag baselines.",
+    "2. Verify network bindings on ports 5432 (PostgreSQL) and 3306 (MariaDB/MySQL) using ss -ltnp | grep -E ':(5432|3306)\\b' to confirm databases listen only on 127.0.0.1 / ::1 (or private WireGuard/Tailscale interfaces).",
+    "3. Audit PostgreSQL authentication in pg_hba.conf (grep -vE '^\\s*(#|$)' /etc/postgresql/*/main/pg_hba.conf) and verify password_encryption = 'scram-sha-256' with zero 'trust' or 'md5' host rules.",
+    "4. Audit MariaDB/MySQL user hosts and privileges (SELECT user, host, plugin FROM mysql.user;) to flag anonymous users, wildcard '%' remote root/admin grants, or blank passwords.",
+    "5. Verify per-app database users only hold privileges on their own database (not global SUPERUSER or ALL PRIVILEGES ON *.*).",
+    "6. If any misconfiguration is found, propose only valid manifest actions or exact SQL/config diffs for user approval."
+  ],
+  "verify": [
+    "ss -ltnp | grep -E ':(5432|3306)\\b'",
+    "sudo -u postgres psql -c \"SELECT rolname, rolsuper, rolcreaterole, rolcreatedb FROM pg_roles WHERE rolcanlogin;\"",
+    "mariadb -e \"SELECT user, host, plugin FROM mysql.user;\""
+  ],
+  "related": [
+    "databases",
+    "postgres",
+    "mysql-config",
+    "app-postgresql",
+    "app-mysql",
+    "audit"
+  ]
+}

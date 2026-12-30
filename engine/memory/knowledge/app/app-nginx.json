@@ -1,0 +1,42 @@
+{
+  "name": "nginx",
+  "kind": "app",
+  "what": "Nginx HTTP/HTTPS reverse proxy and static web server on Ubuntu/Debian.",
+  "detect": [
+    "command -v nginx",
+    "systemctl is-active nginx",
+    "nginx -v 2>&1"
+  ],
+  "install": [
+    "systemctl stop apache2 2>/dev/null || true",
+    "systemctl disable apache2 2>/dev/null || true",
+    "apt-get update",
+    "DEBIAN_FRONTEND=noninteractive apt-get install -y nginx",
+    "rm -f /etc/nginx/sites-enabled/default",
+    "nginx -t",
+    "systemctl enable --now nginx"
+  ],
+  "verify": [
+    "nginx -v 2>&1",
+    "nginx -t",
+    "systemctl is-active nginx",
+    "ss -tulpn | grep -E ':(80|443)\\b'"
+  ],
+  "rollback": [
+    "systemctl disable --now nginx 2>/dev/null || true",
+    "DEBIAN_FRONTEND=noninteractive apt-get remove -y nginx nginx-common nginx-core",
+    "apt-get autoremove -y"
+  ],
+  "config_files": [
+    "/etc/nginx/nginx.conf",
+    "/etc/nginx/sites-available/",
+    "/etc/nginx/sites-enabled/",
+    "/etc/nginx/snippets/"
+  ],
+  "related": [
+    "nginx",
+    "nginx-site",
+    "app-docker",
+    "domain-name"
+  ]
+}

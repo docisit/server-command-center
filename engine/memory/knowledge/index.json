@@ -1,0 +1,360 @@
+{
+  "version": "1.2",
+  "kinds": [
+    "config",
+    "app",
+    "os",
+    "concepts",
+    "playbooks"
+  ],
+  "entries": {
+    "apache-site": {
+      "kind": "config",
+      "path": "config/apache-site.json"
+    },
+    "apache": {
+      "kind": "config",
+      "path": "config/apache.json"
+    },
+    "dns-zone": {
+      "kind": "config",
+      "path": "config/dns-zone.json"
+    },
+    "docker": {
+      "kind": "config",
+      "path": "config/docker.json"
+    },
+    "drupal": {
+      "kind": "config",
+      "path": "config/drupal.json"
+    },
+    "extensions": {
+      "kind": "concepts",
+      "path": "concepts/extensions.json"
+    },
+    "fail2ban-jail": {
+      "kind": "config",
+      "path": "config/fail2ban-jail.json"
+    },
+    "firewalld-rules": {
+      "kind": "config",
+      "path": "config/firewalld-rules.json"
+    },
+    "mysql-config": {
+      "kind": "config",
+      "path": "config/mysql-config.json"
+    },
+    "nginx-site": {
+      "kind": "config",
+      "path": "config/nginx-site.json"
+    },
+    "nginx": {
+      "kind": "config",
+      "path": "config/nginx.json"
+    },
+    "opendkim": {
+      "kind": "config",
+      "path": "config/opendkim.json"
+    },
+    "php-fpm-pool": {
+      "kind": "config",
+      "path": "config/php-fpm-pool.json"
+    },
+    "php-zone": {
+      "kind": "config",
+      "path": "config/php-zone.json"
+    },
+    "pm2-ecosystem": {
+      "kind": "config",
+      "path": "config/pm2-ecosystem.json"
+    },
+    "postfix-main": {
+      "kind": "config",
+      "path": "config/postfix-main.json"
+    },
+    "postfix-master": {
+      "kind": "config",
+      "path": "config/postfix-master.json"
+    },
+    "postgres": {
+      "kind": "config",
+      "path": "config/postgres.json"
+    },
+    "redis": {
+      "kind": "config",
+      "path": "config/redis.json"
+    },
+    "sshd-config": {
+      "kind": "config",
+      "path": "config/sshd-config.json"
+    },
+    "systemd-unit": {
+      "kind": "config",
+      "path": "config/systemd-unit.json"
+    },
+    "ufw-rules": {
+      "kind": "config",
+      "path": "config/ufw-rules.json"
+    },
+    "app-apache": {
+      "kind": "app",
+      "path": "app/app-apache.json"
+    },
+    "app-clamav": {
+      "kind": "app",
+      "path": "app/app-clamav.json"
+    },
+    "app-docker": {
+      "kind": "app",
+      "path": "app/app-docker.json"
+    },
+    "app-drupal": {
+      "kind": "app",
+      "path": "app/app-drupal.json"
+    },
+    "app-ffmpeg": {
+      "kind": "app",
+      "path": "app/app-ffmpeg.json"
+    },
+    "app-git-server": {
+      "kind": "app",
+      "path": "app/app-git-server.json"
+    },
+    "app-kubernetes": {
+      "kind": "app",
+      "path": "app/app-kubernetes.json"
+    },
+    "app-lxc": {
+      "kind": "app",
+      "path": "app/app-lxc.json"
+    },
+    "app-lynis": {
+      "kind": "app",
+      "path": "app/app-lynis.json"
+    },
+    "app-mysql": {
+      "kind": "app",
+      "path": "app/app-mysql.json"
+    },
+    "app-nextjs": {
+      "kind": "app",
+      "path": "app/app-nextjs.json"
+    },
+    "app-nginx": {
+      "kind": "app",
+      "path": "app/app-nginx.json"
+    },
+    "app-nodejs": {
+      "kind": "app",
+      "path": "app/app-nodejs.json"
+    },
+    "app-php-composer": {
+      "kind": "app",
+      "path": "app/app-php-composer.json"
+    },
+    "app-pm2": {
+      "kind": "app",
+      "path": "app/app-pm2.json"
+    },
+    "app-postgresql": {
+      "kind": "app",
+      "path": "app/app-postgresql.json"
+    },
+    "app-python": {
+      "kind": "app",
+      "path": "app/app-python.json"
+    },
+    "app-redis": {
+      "kind": "app",
+      "path": "app/app-redis.json"
+    },
+    "app-rkhunter": {
+      "kind": "app",
+      "path": "app/app-rkhunter.json"
+    },
+    "app-sftp-chroot": {
+      "kind": "app",
+      "path": "app/app-sftp-chroot.json"
+    },
+    "app-tailscale": {
+      "kind": "app",
+      "path": "app/app-tailscale.json"
+    },
+    "app-trivy": {
+      "kind": "app",
+      "path": "app/app-trivy.json"
+    },
+    "app-wireguard": {
+      "kind": "app",
+      "path": "app/app-wireguard.json"
+    },
+    "centos-stream-9": {
+      "kind": "os",
+      "path": "os/centos-stream-9.json"
+    },
+    "ubuntu-24.04": {
+      "kind": "os",
+      "path": "os/ubuntu-24.04.json"
+    },
+    "ai-copilot": {
+      "kind": "concepts",
+      "path": "concepts/ai-copilot.json"
+    },
+    "audit": {
+      "kind": "concepts",
+      "path": "concepts/audit.json"
+    },
+    "backup": {
+      "kind": "concepts",
+      "path": "concepts/backup.json"
+    },
+    "databases": {
+      "kind": "concepts",
+      "path": "concepts/databases.json"
+    },
+    "domain-env-variables": {
+      "kind": "concepts",
+      "path": "concepts/domain-env-variables.json"
+    },
+    "domain-name": {
+      "kind": "concepts",
+      "path": "concepts/domain-name.json"
+    },
+    "domains-panel": {
+      "kind": "concepts",
+      "path": "concepts/domains-panel.json"
+    },
+    "email": {
+      "kind": "concepts",
+      "path": "concepts/email.json"
+    },
+    "fail2ban": {
+      "kind": "concepts",
+      "path": "concepts/fail2ban.json"
+    },
+    "file-manager": {
+      "kind": "concepts",
+      "path": "concepts/file-manager.json"
+    },
+    "firewall": {
+      "kind": "concepts",
+      "path": "concepts/firewall.json"
+    },
+    "fleet": {
+      "kind": "concepts",
+      "path": "concepts/fleet.json"
+    },
+    "ip-range": {
+      "kind": "concepts",
+      "path": "concepts/ip-range.json"
+    },
+    "mail-server": {
+      "kind": "concepts",
+      "path": "concepts/mail-server.json"
+    },
+    "migrator": {
+      "kind": "concepts",
+      "path": "concepts/migrator.json"
+    },
+    "minecraft": {
+      "kind": "concepts",
+      "path": "concepts/minecraft.json"
+    },
+    "rollback-timer": {
+      "kind": "concepts",
+      "path": "concepts/rollback-timer.json"
+    },
+    "sandbox": {
+      "kind": "concepts",
+      "path": "concepts/sandbox.json"
+    },
+    "site-layout": {
+      "kind": "concepts",
+      "path": "concepts/site-layout.json"
+    },
+    "ssh-connection": {
+      "kind": "concepts",
+      "path": "concepts/ssh-connection.json"
+    },
+    "sub-domain": {
+      "kind": "concepts",
+      "path": "concepts/sub-domain.json"
+    },
+    "terminal": {
+      "kind": "concepts",
+      "path": "concepts/terminal.json"
+    },
+    "users": {
+      "kind": "concepts",
+      "path": "concepts/users.json"
+    },
+    "wireguard": {
+      "kind": "concepts",
+      "path": "concepts/wireguard.json"
+    },
+    "backups_and_site_migration": {
+      "kind": "playbooks",
+      "path": "playbooks/backups_and_site_migration.json"
+    },
+    "database_security_audit": {
+      "kind": "playbooks",
+      "path": "playbooks/database_security_audit.json"
+    },
+    "deployment_and_hardening_sequence": {
+      "kind": "playbooks",
+      "path": "playbooks/deployment_and_hardening_sequence.json"
+    },
+    "docker_containers_and_compose": {
+      "kind": "playbooks",
+      "path": "playbooks/docker_containers_and_compose.json"
+    },
+    "docker_swarm_and_fleet_mesh": {
+      "kind": "playbooks",
+      "path": "playbooks/docker_swarm_and_fleet_mesh.json"
+    },
+    "drupal_composer_drush": {
+      "kind": "playbooks",
+      "path": "playbooks/drupal_composer_drush.json"
+    },
+    "email_dovecot_ptr_smarthost": {
+      "kind": "playbooks",
+      "path": "playbooks/email_dovecot_ptr_smarthost.json"
+    },
+    "extensions_hub_guide": {
+      "kind": "playbooks",
+      "path": "playbooks/extensions_hub_guide.json"
+    },
+    "minecraft_server_setup": {
+      "kind": "playbooks",
+      "path": "playbooks/minecraft_server_setup.json"
+    },
+    "nextjs_django_python_venv": {
+      "kind": "playbooks",
+      "path": "playbooks/nextjs_django_python_venv.json"
+    },
+    "server_health_and_services": {
+      "kind": "playbooks",
+      "path": "playbooks/server_health_and_services.json"
+    },
+    "server_onboarding": {
+      "kind": "playbooks",
+      "path": "playbooks/server_onboarding.json"
+    },
+    "ssh_hardened_port_and_fail2ban_audit": {
+      "kind": "playbooks",
+      "path": "playbooks/ssh_hardened_port_and_fail2ban_audit.json"
+    },
+    "ui_navigation_overview": {
+      "kind": "playbooks",
+      "path": "playbooks/ui_navigation_overview.json"
+    },
+    "wireguard_vpn_and_user_isolation": {
+      "kind": "playbooks",
+      "path": "playbooks/wireguard_vpn_and_user_isolation.json"
+    },
+    "wordpress_and_redis": {
+      "kind": "playbooks",
+      "path": "playbooks/wordpress_and_redis.json"
+    }
+  }
+}

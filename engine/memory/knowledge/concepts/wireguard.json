@@ -1,0 +1,19 @@
+{
+  "name": "wireguard",
+  "kind": "concepts",
+  "what": "WireGuard encrypted VPN mesh and private admin tunnel concept for securing internal fleet traffic, database replication, and private management ports without exposing them to the public internet.",
+  "where": "Top Navigation Bar -> Network / VPN -> WireGuardPanel",
+  "ui_path": "Top Navigation Bar -> Network -> WireGuard Tunnels & Peers",
+  "key_ideas": [
+    "Creates fast, encrypted UDP tunnels (default port 51820) using Curve25519 keypairs between admin workstations and fleet servers",
+    "Lets you restrict sensitive services (PostgreSQL 5432, Redis 6379, internal APIs, or admin panels) strictly to the wg0 VPN subnet (e.g. 10.10.0.0/24)",
+    "Generates client peer configs and QR codes for laptops and mobile devices",
+    "Requires UDP port 51820 open in UFW/firewalld and IP forwarding enabled when routing traffic across peers"
+  ],
+  "common_questions": [
+    {"q": "why use WireGuard between servers in my fleet?", "a": "WireGuard encrypts cross-server backups, database connections, and internal telemetry over a private 10.x subnet so database ports never need to open publicly."},
+    {"q": "why isn't traffic passing through my WireGuard tunnel?", "a": "Verify UDP port 51820 is allowed in UFW/firewalld, AllowedIPs matches the target subnet, and net.ipv4.ip_forward=1 is set if acting as a gateway."}
+  ],
+  "related": ["app-wireguard", "fleet", "ufw-rules", "firewalld-rules"],
+  "related_tools": ["memory.get_knowledge", "memory.active_facts"]
+}

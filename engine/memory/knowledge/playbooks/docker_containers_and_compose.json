@@ -1,0 +1,45 @@
+{
+  "stem": "docker_containers_and_compose",
+  "title": "Docker Containers, Compose & UFW Port Exposure Audit",
+  "summary": "Diagnose restarting or unhealthy Docker containers, inspect logs, and prevent Docker iptables rules from exposing internal database/app ports past UFW.",
+  "ui_path": "Top Navigation Bar -> Docker -> DockerManagerPanel",
+  "tags": [
+    "docker",
+    "container",
+    "containers",
+    "compose",
+    "image",
+    "volume",
+    "iptables",
+    "ufw",
+    "port",
+    "restarting",
+    "unhealthy",
+    "logs"
+  ],
+  "uses_tools": [
+    "memory.get_knowledge",
+    "memory.active_facts"
+  ],
+  "do_not_flag": [
+    "containers bound to 127.0.0.1:<port>:<container_port> behind an Nginx reverse proxy \u2014 secure localhost-only binding",
+    "Bridge networks (docker0 / br-*) on 172.17.0.0/16 \u2014 standard Docker internal networking"
+  ],
+  "steps": [
+    "1. Inspect container states and restart counts using docker ps -a --format 'table {{.Names}}\\t{{.Status}}\\t{{.Ports}}'.",
+    "2. Check for wildcard port bindings (0.0.0.0:5432, 0.0.0.0:3306, 0.0.0.0:6379) because Docker modifies iptables directly and bypasses UFW rules.",
+    "3. For restarting or unhealthy containers, inspect the last 50 log lines with docker logs --tail 50 <container> and check OOMKilled status via docker inspect.",
+    "4. Verify persistent volumes are mounted for databases and uploads so container recreates never lose state."
+  ],
+  "verify": [
+    "docker ps -a",
+    "ss -ltnp | grep docker-proxy || true"
+  ],
+  "related": [
+    "app-docker",
+    "docker",
+    "nginx-site",
+    "ufw-rules",
+    "audit"
+  ]
+}

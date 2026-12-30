@@ -1,0 +1,30 @@
+{
+  "name": "file-manager",
+  "kind": "concepts",
+  "what": "The remote file browser and safe config editor in SCC. Browses the connected server's filesystem over SSH, opens files up to 512 KB in a text editor, saves with an automatic backup and (for Nginx) a syntax check with rollback on failure, and can audit the open file with the AI Co-Pilot.",
+  "where": "Top Navigation Bar -> Files -> FileManagerPanel",
+  "ui_path": "Top Navigation Bar -> Files -> Remote File Browser & Safe Config Editor",
+  "key_ideas": [
+    "Browses the remote server over SSH — no agent on the server, all commands are run as SSH commands with `sudo -n` fallback",
+    "Reading a file is base64-encoded over SSH, max 512 KB for the editor; larger files use the terminal or SCP",
+    "Saving a file writes via base64 through `sudo -n tee` and takes a backup to /tmp/scc-file-backups/<name>.<timestamp>.bak first",
+    "Nginx files under /etc/nginx/ get an automatic `nginx -t` check after save; a syntax error rolls back to the backup and reloads nothing",
+    "The backup is a safety net, not a version control system — the last 1 backup per file is kept in /tmp/scc-file-backups",
+    "The 'Audit File with AI' button sends the file contents plus the server's stored audit memory to the AI Co-Pilot for line-by-line review",
+    "Quick bookmarks: /home, /etc/nginx/sites-available, /etc/nginx/conf.d, /etc/bind/zones, /etc/fail2ban",
+    "Delete has a confirmation step and blocks the critical system roots (/ /etc /home /var /usr /bin /sbin /boot /root)",
+    "Upload accepts files up to 10 MB via base64; larger archives should use SCP/rsync or the Fleet Transfer feature",
+    "The Chown button runs `chown -R owner:owner` on the current directory — used to fix ownership after a manual edit or a migration"
+  ],
+  "common_questions": [
+    {"q": "how do I edit a config file safely?", "a": "Open the file in the File Manager — it takes a backup before saving, and for Nginx files runs nginx -t automatically. If the syntax check fails, the save is rolled back."},
+    {"q": "where are my file backups?", "a": "The last backup per file is in /tmp/scc-file-backups/<name>.<timestamp>.bak on the server. It is a single backup, not a version history."},
+    {"q": "how do I edit a file larger than 512 KB?", "a": "The editor limit is 512 KB. For larger files, use the SSH terminal or SCP the file down and edit locally."},
+    {"q": "why did my Nginx save get rolled back?", "a": "The automatic nginx -t after save failed. The file is restored from the backup and nginx is not reloaded. Check the terminal panel for the error line and fix the syntax."},
+    {"q": "what does 'Audit File with AI' send?", "a": "The current file contents plus the server's stored audit memory (exposed ports, Fail2ban jails, mail/DNS findings). The AI reviews the file against that context."},
+    {"q": "how do I fix file ownership after a migration?", "a": "Open the site directory, enter the site's Linux owner in the owner field, and click Chown Dir. It runs chown -R owner:owner on the current directory."}
+  ],
+  "related": ["site-layout", "nginx-site", "nginx", "ssh-connection", "terminal", "users"],
+  "related_tools": ["memory.get_knowledge", "memory.resolve_path", "memory.active_facts"],
+  "detect": ["/etc/nginx/sites-available/", "/etc/nginx/conf.d/", "/etc/fail2ban/", "/etc/bind/zones/"]
+}

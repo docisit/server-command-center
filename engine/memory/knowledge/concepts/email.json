@@ -1,0 +1,22 @@
+{
+  "name": "email",
+  "kind": "concepts",
+  "what": "The Email management panel in SCC for installing the mail stack, monitoring mail service cards, managing virtual mailboxes/aliases, and configuring outbound SMTP relay.",
+  "where": "Top Navigation Bar -> Email -> EmailPanel",
+  "ui_path": "Top Navigation Bar -> Email -> Mail Stack Installer & Service Cards",
+  "key_ideas": [
+    "Provides a one-click Mail Stack Install workflow for provisioning Postfix, Dovecot, and OpenDKIM on the server",
+    "Displays live Service Cards for Postfix, Dovecot, and OpenDKIM with active status indicators and dedicated Restart buttons",
+    "Supports switching between full local mail hosting and external SMTP relay routing for transactional app email",
+    "Includes guided SPF, DKIM, and DMARC DNS record generation with copy-ready TXT values",
+    "Manages virtual domains, mailboxes, passwords, and forwarding aliases without creating full Linux shell accounts"
+  ],
+  "common_questions": [
+    {"q": "how do I install the email server in SCC?", "a": "Open the Email panel from the top navigation bar and run the Mail Stack Installer wizard, then publish the generated SPF, DKIM, and DMARC records in your DNS."},
+    {"q": "how do I restart Postfix, Dovecot, or OpenDKIM from the UI?", "a": "Go to the Email panel and click the Restart button directly on the corresponding Service Card."},
+    {"q": "can I send app emails without running a full mail server?", "a": "Yes. Use the External SMTP Relay option in the Email panel to route outbound mail through a third-party SMTP provider."},
+    {"q": "where do I find my DKIM public key to add to DNS?", "a": "In the Email panel under DNS / Authentication records, copy the generated selector._domainkey TXT record and add it to your domain's DNS zone."}
+  ],
+  "related": ["mail-server", "postfix-main", "postfix-master", "opendkim", "dns-zone"],
+  "related_tools": ["memory.get_knowledge", "memory.active_facts"]
+}

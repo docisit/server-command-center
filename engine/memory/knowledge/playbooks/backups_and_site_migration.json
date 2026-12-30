@@ -1,0 +1,49 @@
+{
+  "stem": "backups_and_site_migration",
+  "title": "Isolated Subdomain Backups, Cloud Sync & Cross-Panel Migration",
+  "summary": "Run and verify per-subdomain backups, rclone off-site sync, and Plesk/cPanel/Virtualmin site migrations while preserving per-host layout.* directory facts.",
+  "ui_path": "Top Navigation Bar -> Backups / Migrator -> CronBackupPanel & MigrationStagingPanel",
+  "tags": [
+    "backup",
+    "backups",
+    "cron",
+    "rclone",
+    "cloud",
+    "sync",
+    "restore",
+    "migration",
+    "migrator",
+    "plesk",
+    "cpanel",
+    "virtualmin",
+    "subdomain",
+    "layout"
+  ],
+  "uses_tools": [
+    "memory.active_facts",
+    "memory.get_knowledge",
+    "memory.resolve_path"
+  ],
+  "do_not_flag": [
+    "migrated Plesk or cPanel sites remaining in /var/www/<domain>/ or /home/<user>/public_html \u2014 per-host layout.* facts override SCC defaults; never move existing sites without admin request",
+    "separate backup archives per subdomain \u2014 intentional subdomain isolation"
+  ],
+  "steps": [
+    "1. Read per-host layout.* facts (layout.static_root, layout.app_root, layout.drupal_root, layout.wp_root) from active_facts before verifying or proposing site paths.",
+    "2. Ensure every backup includes both the isolated web/app directory and a consistent logical database dump (mysqldump --single-transaction or pg_dump).",
+    "3. For rclone cloud backup sync, verify remote connectivity (rclone lsd <remote>:) and confirm retention pruning prevents disk exhaustion.",
+    "4. After migrating a site from Plesk, cPanel, or another fleet node, fix file ownership (chown -R <owner>:<owner>), update .env or settings.php DB credentials, test Nginx/Apache syntax, and verify before switching DNS."
+  ],
+  "verify": [
+    "crontab -l 2>/dev/null || true",
+    "ls -lh /var/backups/scc/ /tmp/scc-file-backups/ 2>/dev/null || true"
+  ],
+  "related": [
+    "backup",
+    "migrator",
+    "site-layout",
+    "fleet",
+    "domain-name",
+    "sub-domain"
+  ]
+}

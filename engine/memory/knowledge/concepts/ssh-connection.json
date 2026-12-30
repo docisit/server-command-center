@@ -1,0 +1,20 @@
+{
+  "name": "ssh-connection",
+  "kind": "concepts",
+  "what": "How SCC connects to a server: key-only Ed25519 authentication over SSH on a hardened non-standard port, locked to the admin's IP. No password login, no port 22.",
+  "where": "Top Navigation Bar -> connect a new host; the connection status is shown in the host header",
+  "ui_path": "Top Navigation Bar -> Hosts -> Add Host",
+  "key_ideas": [
+    "Ed25519 key only — no password authentication",
+    "SSH listens on 22 by default after hardening; port 22 is closed by design",
+    "The connection is IP-locked to the admin's source IP",
+    "The first connection runs the onboarding sequence: verify, discover, harden SSH, enable firewall, enable fail2ban, update, then ask what to install"
+  ],
+  "common_questions": [
+    {"q": "why not port 22?", "a": "Port 22 is closed by design as part of hardening. 22 is the hardened port."},
+    {"q": "why does my SSH client fail on port 22?", "a": "Because the server is hardened to 22. Connect on 22."},
+    {"q": "what is the onboarding sequence?", "a": "SSH harden (atomic, with rollback), firewall, fail2ban, updates, hostname/timezone/NTP, then install your stack."}
+  ],
+  "related": ["firewall", "rollback-timer", "fail2ban"],
+  "related_tools": ["security.ssh_harden_plan", "firewall.install_plan"]
+}

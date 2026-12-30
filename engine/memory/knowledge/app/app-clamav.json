@@ -1,0 +1,27 @@
+{
+  "name": "app-clamav",
+  "kind": "app",
+  "what": "ClamAV open-source antivirus and malware scanner for scanning web roots, mail queues, uploaded files, and suspicious binaries.",
+  "detect": [
+    "command -v clamscan || command -v clamdscan",
+    "systemctl is-active clamav-daemon || systemctl is-active clamav-freshclam"
+  ],
+  "install": [
+    "apt-get update && apt-get install -y clamav clamav-daemon",
+    "systemctl stop clamav-freshclam && freshclam && systemctl enable --now clamav-freshclam clamav-daemon"
+  ],
+  "verify": [
+    "clamscan --version",
+    "systemctl status clamav-freshclam --no-pager",
+    "ls -lh /var/lib/clamav/"
+  ],
+  "rollback": [
+    "systemctl stop clamav-daemon clamav-freshclam",
+    "apt-get purge -y clamav clamav-daemon"
+  ],
+  "config_files": [
+    "/etc/clamav/clamd.conf",
+    "/etc/clamav/freshclam.conf"
+  ],
+  "related": ["audit", "extensions", "file-manager", "mail-server"]
+}

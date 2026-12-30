@@ -1,0 +1,25 @@
+{
+  "name": "app-trivy",
+  "kind": "app",
+  "what": "Trivy vulnerability and misconfiguration scanner for Docker images, Kubernetes clusters, filesystems, and lockfiles (package-lock.json, composer.lock, requirements.txt).",
+  "detect": [
+    "command -v trivy"
+  ],
+  "install": [
+    "apt-get update && apt-get install -y wget apt-transport-https gnupg",
+    "wget -qO - https://github.io | gpg --dearmor -o /usr/share/keyrings/trivy.gpg",
+    "echo 'deb [signed-by=/usr/share/keyrings/trivy.gpg] https://github.io generic main' > /etc/apt/sources.list.d/trivy.list",
+    "apt-get update && apt-get install -y trivy"
+  ],
+  "verify": [
+    "trivy --version"
+  ],
+  "rollback": [
+    "apt-get purge -y trivy",
+    "rm -f /etc/apt/sources.list.d/trivy.list /usr/share/keyrings/trivy.gpg"
+  ],
+  "config_files": [
+    "/root/.cache/trivy"
+  ],
+  "related": ["app-docker", "app-kubernetes", "audit", "extensions"]
+}

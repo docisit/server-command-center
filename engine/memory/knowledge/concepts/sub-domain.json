@@ -1,0 +1,29 @@
+{
+  "name": "sub-domain",
+  "kind": "concepts",
+  "what": "A subdomain in SCC: a name under a registered domain (e.g. app.example.com, staging.example.com, blog.example.com). It is a DNS record under the parent domain, not a separate registration, and each subdomain can have its own Linux owner user, document root, and Nginx server block.",
+  "where": "Top Navigation Bar -> Domains -> DomainInventoryPanel -> + Add Website/Subdomain; DNS is managed at the registrar or DNS provider",
+  "ui_path": "Top Navigation Bar -> Domains -> DomainInventoryPanel -> + Add Website/Subdomain",
+  "key_ideas": [
+    "A subdomain is a DNS record under the parent domain — app.example.com is a record in the example.com zone, not a separate domain registration",
+    "The apex (example.com) and the www subdomain (www.example.com) are separate DNS names; both need A/AAAA records and both must be listed in Nginx server_name",
+    "Each subdomain can be isolated: its own Linux owner user (e.g. app_example_com), its own document root, its own Nginx server block, its own PHP-FPM pool or app process",
+    "SCC's DomainInventoryPanel isolates a subdomain by creating a Linux user and a folder; the folder depends on the site kind — static in /var/www/<subdomain>/public_html, app in /opt/<app>/",
+    "A wildcard DNS record (*.example.com) points all subdomains at the server; useful for staging or per-tenant apps, but the Nginx server_name must still list the names or use a wildcard server_name",
+    "The parent domain and the subdomain can live on the same server or different servers — DNS decides; the Nginx server_name decides which block handles the request on the server it lands on",
+    "A subdomain can be used for staging (staging.example.com), an app frontend (app.example.com), a separate blog (blog.example.com), or a per-tenant site (tenant1.example.com) — the isolation is what makes it safe",
+    "Let's Encrypt issues a certificate per name — app.example.com needs its own cert; the certbot command is certbot --nginx -d app.example.com (or -d example.com -d www.example.com for the apex)"
+  ],
+  "common_questions": [
+    {"q": "do I need to register a new domain for a subdomain?", "a": "No. A subdomain is a DNS record under the parent domain. You add an A/AAAA record for app.example.com in the example.com zone and point it at the server IP."},
+    {"q": "how do I add a subdomain in SCC?", "a": "Domains Tab -> DomainInventoryPanel -> + Add Website/Subdomain. SCC records the subdomain, the parent domain, the server IP, and creates an isolated Linux owner user and folder."},
+    {"q": "is a subdomain isolated from the parent site?", "a": "Yes when SCC creates it — each subdomain gets its own Linux owner user (e.g. app_example_com), its own document root, and its own Nginx server block. The parent site cannot read the subdomain's files unless the permissions are changed."},
+    {"q": "where does the subdomain's files go?", "a": "Static: /var/www/<subdomain>/public_html. App: /opt/<app>/. The layout is a per-host fact — see site-layout. SCC reads layout.static_root and layout.app_root before proposing a path."},
+    {"q": "do I need a separate TLS certificate for the subdomain?", "a": "Yes. Let's Encrypt issues certificates per name. app.example.com needs its own cert: certbot --nginx -d app.example.com. The apex and www can share one cert: certbot --nginx -d example.com -d www.example.com."},
+    {"q": "what is a wildcard subdomain?", "a": "A DNS record *.example.com that points all subdomains at the server. In Nginx, use server_name *.example.com; to match. Useful for per-tenant apps or staging, but the certificate must be a wildcard cert or each name must have its own."},
+    {"q": "can the subdomain and the parent be on different servers?", "a": "Yes. The DNS A/AAAA record decides which server a name resolves to. app.example.com can point at server B while example.com points at server A. Each server has its own Nginx server_name for its names."}
+  ],
+  "related": ["domain-name", "site-layout", "terminal", "users"],
+  "related_tools": ["diagnostics.dns_mail", "memory.active_facts", "migrator.pack_site"],
+  "detect": ["/var/www/", "/opt/"]
+}

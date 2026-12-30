@@ -1,0 +1,39 @@
+{
+  "name": "audit",
+  "kind": "concepts",
+  "what": "The Security and Configuration Audit panel in SCC that scans servers over SSH for exposed ports, SSH/firewall hardening, SSL expiry, mail/DNS health, and stores verified findings in server audit memory.",
+  "where": "Top Navigation Bar -> Audit -> AuditPanel",
+  "ui_path": "Top Navigation Bar -> Audit -> Security & System Health Audit",
+  "key_ideas": [
+    "Runs read-only SSH telemetry probes (ss, nginx -T, sshd -T, ufw/firewalld, fail2ban-client, openssl x509, postconf) with zero background agent required",
+    "Categorizes findings by severity (Critical, Warning, Info) and filters out intentional hardening (such as SSH on port 22 with port 22 closed)",
+    "Saves verified server state into persistent audit memory so the AI Co-Pilot and File Manager know your exact server baseline",
+    "Provides one-click remediation handoff to the AI Co-Pilot with pre-checked fix commands"
+  ],
+  "common_questions": [
+    {
+      "q": "does running an audit modify anything on my server?",
+      "a": "No. Audit probes are strictly read-only inspection commands run over SSH."
+    },
+    {
+      "q": "why did sudo logs show commands like nginx -T or fail2ban-client?",
+      "a": "Those are normal SCC audit telemetry probes checking service status and configuration state, not unauthorized activity."
+    },
+    {
+      "q": "how do I fix an issue found in the Audit panel?",
+      "a": "Click the finding to send it to the AI Co-Pilot, which will generate a reviewed Plan and Diff for you to approve."
+    }
+  ],
+  "related": [
+    "ai-copilot",
+    "sshd-config",
+    "fail2ban",
+    "nginx",
+    "mail-server",
+    "databases"
+  ],
+  "related_tools": [
+    "memory.active_facts",
+    "memory.get_knowledge"
+  ]
+}

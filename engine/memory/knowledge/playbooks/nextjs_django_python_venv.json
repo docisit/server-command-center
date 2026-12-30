@@ -1,0 +1,14 @@
+{
+      "id": "nextjs_django_python_venv",
+      "title": "Next.js Frontend + Python/Django Backend with Isolated Venv & Nginx",
+      "tags": ["python", "django", "nextjs", "venv", "gunicorn", "uvicorn", "pm2", "nginx", "backend"],
+      "ui_path": "Domains Tab -> + Add Website/Subdomain (App Proxy) | Users Tab | Extensions Tab",
+      "summary": "How to isolate a Python virtual environment per domain user and route Nginx to both Next.js and Django.",
+      "steps": [
+        "1. Create an isolated domain/subdomain in Domains Tab -> DomainInventoryPanel so it gets its own Linux owner user (e.g. app_example_com) and folder (/var/www/example.com).",
+        "2. Create the Python venv as that site owner (never root): `sudo -u app_example_com python3 -m venv /var/www/example.com`.",
+        "3. Install dependencies inside the venv: `/var/www/example.com install django gunicorn uvicorn`.",
+        "4. Run Django via systemd/Gunicorn on `127.0.0.1:8000` and Next.js via PM2 (`Pm2ManagerPanel`) on `127.0.0.1:3000`.",
+        "5. Configure Nginx to proxy `/api/` and `/admin/` to `http://127.0.0.1:8000` and `/` to `http://127.0.0.1:3000`."
+      ]
+    }

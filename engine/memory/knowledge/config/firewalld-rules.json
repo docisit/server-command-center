@@ -1,0 +1,60 @@
+{
+  "name": "firewalld-rules",
+  "kind": "config",
+  "what": "firewalld configuration on RHEL-family systems (CentOS Stream, Rocky, Alma, RHEL). Zones, services, ports, and permanent vs runtime rules. The default firewall on CentOS Stream 9.",
+  "where": "/etc/firewalld/ (zones/, services/, firewalld.conf, direct.xml)",
+  "detect": ["/etc/firewalld/", "/etc/firewalld/zones/", "/etc/firewalld/firewalld.conf"],
+  "key_fields": {
+    "DefaultZone": "default zone for interfaces without an explicit assignment (firewalld.conf); usually public",
+    "zone": "a trust level — public, internal, dmz, trusted, drop, block. Each zone has services, ports, sources, and rich rules",
+    "service": "a named service (ssh, http, https, smtp) defined in /usr/lib/firewalld/services/ or /etc/firewalld/services/",
+    "port": "a single port/protocol pair (22/tcp) in a zone; simpler than a custom service",
+    "source": "an IP or CIDR bound to a zone; traffic from that source is handled by that zone",
+    "rich_rule": "a conditional rule (source + service/port + action); the most expressive form",
+    "target": "per-zone default action: default, ACCEPT, REJECT, DROP",
+    "CleanupOnExit": "remove runtime-only rules when firewalld stops (firewalld.conf)",
+    "IPv6_rpfilter": "reverse-path filtering for IPv6 (firewalld.conf)"
+  },
+  "common_issues": [
+    "ufw installed on a CentOS server — wrong firewall; remove ufw and use firewalld",
+    "firewalld stopped or masked — firewall is down; start and enable it",
+    "ssh service not allowed in the active zone — locked out; SCC adds the active SSH port before enabling firewalld",
+    "runtime-only rule added without --permanent — lost on reload or reboot",
+    "permanent rule added without --reload — not active until reload",
+    "port 22 allowed but the hardened SSH port 22 is not — lockout after hardening",
+    "zone assigned to the wrong interface — rules apply to the wrong traffic",
+    "rich rule with a typo in the source CIDR — rule is accepted but never matches",
+    "DefaultZone set to trusted — effectively no firewall",
+    "direct.xml rules from an old config — bypass zone model, hard to audit"
+  ],
+  "checks": [
+    "firewall-cmd --state",
+    "firewall-cmd --get-active-zones",
+    "firewall-cmd --get-default-zone",
+    "firewall-cmd --list-all",
+    "firewall-cmd --list-ports",
+    "firewall-cmd --list-services",
+    "firewall-cmd --permanent --list-all",
+    "systemctl status firewalld --no-pager",
+    "ls /etc/firewalld/zones/"
+  ],
+  "fixes": [
+    {"issue": "ufw installed on CentOS", "fix": "apt not applicable — run: dnf remove -y ufw; systemctl enable --now firewalld"},
+    {"issue": "firewalld stopped", "fix": "systemctl enable --now firewalld"},
+    {"issue": "SSH port not allowed", "fix": "firewall-cmd --permanent --add-port=22/tcp && firewall-cmd --reload — do this BEFORE moving sshd to 22"},
+    {"issue": "runtime rule not persistent", "fix": "re-add with --permanent, then firewall-cmd --reload"},
+    {"issue": "permanent rule not active", "fix": "firewall-cmd --reload"},
+    {"issue": "zone on wrong interface", "fix": "firewall-cmd --permanent --zone=<zone> --change-interface=<iface> && firewall-cmd --reload"},
+    {"issue": "DefaultZone trusted", "fix": "firewall-cmd --set-default-zone=public"},
+    {"issue": "direct.xml rules present", "fix": "audit /etc/firewalld/direct.xml; migrate to zone services/ports where possible"}
+  ],
+  "do_not_flag": [
+    "firewalld active on CentOS — this is the default, not a finding",
+    "ssh service allowed in the public zone — this is the default before onboarding",
+    "port 22 allowed before onboarding — SCC moves SSH to 22 and updates firewalld during onboarding",
+    "firewalld managing nftables or iptables — expected; do not edit rules directly with nft or iptables",
+    "zone public as the default — expected",
+    "no ufw installed — firewalld is the RHEL-family firewall, ufw is Debian-family"
+  ],
+  "related": ["centos-stream-9", "app-nginx", "app-docker", "app-wireguard", "sshd-config", "fail2ban-jail"]
+}

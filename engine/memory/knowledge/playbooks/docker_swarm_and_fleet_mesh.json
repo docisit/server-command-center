@@ -1,0 +1,46 @@
+{
+  "stem": "docker_swarm_and_fleet_mesh",
+  "title": "Docker Swarm Cluster, Overlay Networking & Fleet Node Mesh",
+  "summary": "Initialize and troubleshoot Docker Swarm manager/worker nodes, overlay networks, and Swarm firewall ports (2377/tcp, 7946/tcp+udp, 4789/udp) across fleet servers.",
+  "ui_path": "Top Navigation Bar -> Docker -> SwarmMeshPanel",
+  "tags": [
+    "swarm",
+    "docker",
+    "mesh",
+    "cluster",
+    "manager",
+    "worker",
+    "node",
+    "2377",
+    "7946",
+    "4789",
+    "overlay",
+    "fleet",
+    "advertise-addr"
+  ],
+  "uses_tools": [
+    "memory.get_knowledge",
+    "memory.active_facts"
+  ],
+  "do_not_flag": [
+    "Swarm ports 2377/tcp, 7946/tcp+udp, and 4789/udp restricted to private WireGuard/Tailscale or peer node IPs \u2014 best practice over opening Swarm ports to 0.0.0.0/0"
+  ],
+  "steps": [
+    "1. Inspect cluster state with docker info --format '{{.Swarm.LocalNodeState}}' and docker node ls on a manager node.",
+    "2. Verify Swarm ports are open between cluster peers (2377/tcp cluster management, 7946/tcp+udp node discovery, 4789/udp VXLAN overlay traffic)\u2014prefer scoping these rules to peer IPs or a WireGuard/Tailscale subnet.",
+    "3. Confirm --advertise-addr matches the routable IP interface used by worker nodes to reach the manager.",
+    "4. Check service task placement and failed replicas with docker service ls and docker service ps <service> --no-trunc."
+  ],
+  "verify": [
+    "docker node ls 2>/dev/null || docker info --format '{{.Swarm.LocalNodeState}}'",
+    "ss -tulnp | grep -E ':(2377|7946|4789)\\b' || true"
+  ],
+  "related": [
+    "app-docker",
+    "docker",
+    "fleet",
+    "wireguard",
+    "ufw-rules",
+    "firewalld-rules"
+  ]
+}

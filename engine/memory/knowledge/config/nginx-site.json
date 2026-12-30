@@ -1,0 +1,77 @@
+{
+  "name": "nginx-site",
+  "kind": "config",
+  "what": "Per-domain Nginx server block (/etc/nginx/sites-available/<domain>.conf symlinked to sites-enabled/). Controls domain routing, static document roots, reverse proxy upstreams, TLS certificates, and upload limits.",
+  "where": "/etc/nginx/sites-available/<domain>.conf (symlinked to /etc/nginx/sites-enabled/<domain>.conf)",
+  "detect": ["/etc/nginx/sites-available/", "/etc/nginx/sites-enabled/", "/var/log/nginx/error.log", "/var/log/nginx/access.log"],
+  "key_fields": {
+    "listen": "IP and port binding (e.g. 80, 443 ssl http2, [::]:80). Avoid hardcoding specific public IPs unless multi-IP isolation requires it, as missing IPs cause bind errors (code 99).",
+    "server_name": "exact domain and subdomain names matched by this vhost (e.g. example.com example.com). Never leave as _ on production vhosts.",
+    "root": "public document root for static/PHP sites (e.g. /var/www/<domain>/public_html or /opt/drupal/web). Keep .env and app source outside this path.",
+    "proxy_pass": "upstream backend URL for Node.js, Next.js, Python, or Docker apps (e.g. http://127.0.0.1:3000).",
+    "ssl_certificate": "path to Let's Encrypt fullchain.pem (e.g. /etc/letsencrypt/live/<domain>/fullchain.pem).",
+    "ssl_certificate_key": "path to Let's Encrypt privkey.pem (e.g. /etc/letsencrypt/live/<domain>/privkey.pem).",
+    "client_max_body_size": "maximum HTTP upload size; Nginx defaults to 1M, which breaks media, CMS, and video uploads unless raised (e.g. 50M or 256M).",
+    "location /": "primary request routing block (try_files $uri $uri/ /index.php?$query_string; for PHP/CMS or proxy_pass for app servers)."
+  },
+  "common_issues": [
+    "listen directive bound to a hardcoded public IP not assigned to the host interface \u2014 causes nginx: [emerg] bind() failed (99: Cannot assign requested address)",
+    "duplicate server_name across two enabled vhosts \u2014 Nginx ignores the second block and logs a conflicting server name warning",
+    "sites-enabled contains a broken symlink or stale test vhost \u2014 blocks nginx -t and service reloads",
+    "root points to parent project folder instead of public_html or web subfolder \u2014 exposes .env, .git, or config files over HTTP",
+    "client_max_body_size left at default 1M \u2014 file uploads fail with HTTP 413 Request Entity Too Large",
+    "proxy_pass missing Host, X-Real-IP, or X-Forwarded-Proto headers \u2014 backend apps generate http:// redirect loops or log 127.0.0.1 for all visitors",
+    "WebSocket Upgrade/Connection headers missing on proxy_pass \u2014 real-time apps (Next.js HMR, Socket.IO, OBS WebSockets) fail to connect",
+    "ssl_certificate points to a deleted or unissued /etc/letsencrypt/live/<domain>/ path \u2014 nginx fails to start or reload",
+    "restarting nginx without running nginx -t first \u2014 crashes all hosted sites if a syntax error exists"
+  ],
+  "checks": [
+    "nginx -t 2>&1",
+    "ls -la /etc/nginx/sites-enabled/",
+    "nginx -T 2>/dev/null | grep -E '^(# configuration file|    listen|    server_name|    root|    proxy_pass)'",
+    "ss -tulpn | grep -E ':(80|443)\\b'",
+    "systemctl status nginx --no-pager",
+    "tail -n 30 /var/log/nginx/error.log 2>/dev/null || true"
+  ],
+  "fixes": [
+    {
+      "issue": "listen bound to missing public IP (bind error 99)",
+      "fix": "replace hardcoded IP in listen directives with listen 80; and listen 443 ssl http2; (plus [::]:80 and [::]:443 if IPv6 is enabled), verify with ip addr, test with nginx -t, and reload nginx"
+    },
+    {
+      "issue": "duplicate server_name conflict",
+      "fix": "inspect nginx -T output, remove or disable the stale duplicate vhost in /etc/nginx/sites-enabled/, run nginx -t, and reload nginx"
+    },
+    {
+      "issue": "root exposes parent directory instead of public web root",
+      "fix": "set root to the isolated public folder (/var/www/<domain>/public_html or /opt/drupal/web) and deny dotfile access with location ~ /\\.(?!well-known) { deny all; }"
+    },
+    {
+      "issue": "HTTP 413 Request Entity Too Large on uploads",
+      "fix": "add client_max_body_size 64M; (or higher as needed) inside the server block, test with nginx -t, and reload nginx"
+    },
+    {
+      "issue": "proxy_pass missing forwarding or WebSocket headers",
+      "fix": "add proxy_http_version 1.1; proxy_set_header Host $host; proxy_set_header X-Real-IP $remote_addr; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; proxy_set_header X-Forwarded-Proto $scheme; proxy_set_header Upgrade $http_upgrade; proxy_set_header Connection \"upgrade\"; then run nginx -t and reload"
+    },
+    {
+      "issue": "missing or broken ssl_certificate path",
+      "fix": "verify existing certs with certbot certificates; either issue the cert via certbot --nginx -d <domain> or temporarily comment out the 443 server block until DNS resolves and Certbot runs"
+    }
+  ],
+  "do_not_flag": [
+    "files in /etc/nginx/sites-available/ that are not symlinked into /etc/nginx/sites-enabled/ \u2014 staged/disabled vhosts are normal",
+    "separate HTTP (80) redirect block and HTTPS (443) block in the same <domain>.conf file \u2014 standard Certbot layout",
+    "http2 on; directive on a separate line instead of listen 443 ssl http2; \u2014 modern syntax in Nginx 1.25.1+ (Ubuntu 24.04)",
+    "root set to /opt/<app>/public or /opt/drupal/web \u2014 valid isolated app layout",
+    "a site that serves only HTTP on port 80 \u2014 not every site needs TLS; the finding is a site that claims HTTPS but has no cert or a site that handles credentials over plain HTTP"
+  ],
+  "related": [
+    "app-nginx",
+    "nginx",
+    "ubuntu-24.04",
+    "centos-stream-9",
+    "nextjs_django_python_venv",
+    "drupal_composer_drush"
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "stem": "drupal_composer_drush",
+  "title": "Drupal Composer, Drush & Secure settings.php Management",
+  "summary": "Safely unlock, edit, and re-lock Drupal settings.php (0555/0444), harden trusted_host_patterns and file_private_path, and run Composer/Drush updates without breaking www-data ownership.",
+  "ui_path": "Top Navigation Bar -> Files / Terminal -> Drupal Composer & Drush Workflow",
+  "tags": [
+    "drupal",
+    "settings.php",
+    "drush",
+    "composer",
+    "chmod",
+    "permissions",
+    "trusted_host_patterns",
+    "file_private_path",
+    "security",
+    "php"
+  ],
+  "uses_tools": [
+    "memory.active_facts",
+    "memory.resolve_path",
+    "memory.get_knowledge"
+  ],
+  "do_not_flag": [
+    "settings.php set to 0444 and sites/default set to 0555 \u2014 intended Drupal production hardening",
+    "vendor/, composer.json, and private/ located one level above web/ \u2014 expected secure Composer layout"
+  ],
+  "steps": [
+    "1. Read layout.drupal_root from active_facts (default /opt/drupal with public docroot /opt/drupal/web) and snapshot settings.php + database before changes: cp -p /opt/drupal/web/sites/default/settings.php /tmp/settings.php.$(date +%s).bak && /opt/drupal/vendor/bin/drush --root=/opt/drupal/web sql:dump --gzip --result-file=/tmp/drupal-prechange.sql",
+    "2. Create private files directory outside web/ if missing: mkdir -p /opt/drupal/private && chown www-data:www-data /opt/drupal/private && chmod 750 /opt/drupal/private",
+    "3. Temporarily unlock sites/default and settings.php for editing: chmod 755 /opt/drupal/web/sites/default && chmod 644 /opt/drupal/web/sites/default/settings.php",
+    "4. Edit settings.php (via File Manager or CLI) to set $settings['trusted_host_patterns'], $settings['file_private_path'] = '/opt/drupal/private';, and $config['system.logging']['error_level'] = 'hide';",
+    "5. Immediately re-lock settings.php and sites/default to read-only: chmod 444 /opt/drupal/web/sites/default/settings.php && chmod 555 /opt/drupal/web/sites/default",
+    "6. Run Composer from /opt/drupal (never inside web/) to install or update modules/core: cd /opt/drupal && COMPOSER_ALLOW_SUPERUSER=1 composer require drupal/<module> --no-interaction",
+    "7. Apply database updates and rebuild cache via site-local Drush: /opt/drupal/vendor/bin/drush --root=/opt/drupal/web updatedb -y && /opt/drupal/vendor/bin/drush --root=/opt/drupal/web cache:rebuild",
+    "8. Verify public/private upload ownership belongs to www-data: chown -R www-data:www-data /opt/drupal/web/sites/default/files /opt/drupal/private"
+  ],
+  "verify": [
+    "stat -c '%a %U:%G %n' /opt/drupal/web/sites/default /opt/drupal/web/sites/default/settings.php",
+    "/opt/drupal/vendor/bin/drush --root=/opt/drupal/web status",
+    "/opt/drupal/vendor/bin/drush --root=/opt/drupal/web core:requirements --severity=2"
+  ],
+  "related": [
+    "drupal",
+    "app-drupal",
+    "nginx-site",
+    "apache-site",
+    "php-fpm-pool",
+    "app-mysql",
+    "site-layout",
+    "file-manager",
+    "backup"
+  ]
+}

@@ -1,0 +1,13 @@
+{
+      "id": "minecraft_server_setup",
+      "title": "Minecraft Server Setup, Mods & Backups",
+      "tags": ["minecraft", "java", "mods", "backups", "cron", "server"],
+      "ui_path": "Domains Tab -> + Add Website/Subdomain (Static/PHP) | Files Tab -> CronBackupPanel | MigrationStagingPanel",
+      "summary": "How to host a Minecraft server with mods and automated backups.",
+      "steps": [
+        "1. Create a subdomain in Domains Tab (Static/PHP mode) for your Minecraft server.",
+        "2. Upload the Minecraft server jar and any mods to the subdomain's directory.",
+        "3. Set up a cron job in Files Tab -> CronBackupPanel to back up the server files regularly.",
+        "4. Use MigrationStagingPanel to transfer backups to another server or cloud storage."
+      ]
+    }

@@ -1,0 +1,70 @@
+{
+  "name": "php-fpm-pool",
+  "kind": "config",
+  "what": "PHP-FPM pool configuration. One pool per site user — defines the user/group, listen socket or TCP port, process manager, and limits. The site's Nginx fastcgi_pass points at the pool's listen address.",
+  "where": "/etc/php/<version>/fpm/pool.d/*.conf on Ubuntu/Debian; /etc/php-fpm.d/*.conf on RHEL-family. Version is in the path — 8.3 on Ubuntu 24.04.",
+  "detect": ["/etc/php/", "/etc/php-fpm.d/", "/etc/php-fpm.conf"],
+  "key_fields": {
+    "user": "Linux user the pool runs as — should be the site owner, not www-data",
+    "group": "Linux group — should be the site group",
+    "listen": "socket path or host:port — unix:/run/php/php8.3-fpm.sock or 127.0.0.1:9000",
+    "listen.owner": "owner of the socket — usually www-data for Nginx to connect",
+    "listen.group": "group of the socket",
+    "listen.mode": "0660 is the common socket mode",
+    "pm": "process manager: dynamic, ondemand, static",
+    "pm.max_children": "max concurrent PHP processes — the main capacity limit",
+    "pm.start_servers": "starting workers (dynamic)",
+    "pm.min_spare_servers": "min idle workers (dynamic)",
+    "pm.max_spare_servers": "max idle workers (dynamic)",
+    "pm.max_requests": "recycle a worker after N requests — 500 is common",
+    "php_admin_value[error_log]": "per-pool error log path",
+    "php_admin_value[open_basedir]": "restrict the pool's file access to the site root",
+    "php_admin_flag[display_errors]": "off in production",
+    "php_admin_flag[log_errors]": "on"
+  },
+  "common_issues": [
+    "user www-data for a site pool — the pool can read every site on the server; should be the site owner",
+    "listen socket owned by root — Nginx cannot connect; listen.owner should be www-data",
+    "pm.max_children too low — 502 errors under load",
+    "pm.max_children too high — the server runs out of RAM; each worker uses 30-80 MB",
+    "open_basedir not set — the pool can read outside the site root",
+    "display_errors on in production — leaks paths and stack traces",
+    "no error_log set — PHP errors go to the web server log, hard to find",
+    "fastcgi_pass in Nginx does not match the pool's listen address — 502 Bad Gateway",
+    "socket path version mismatch — Nginx points at php8.2-fpm.sock while the pool listens on php8.3-fpm.sock",
+    "pool user does not own the site files — permission denied on write",
+    "listen.mode 0666 — world-writable socket; 0660 is correct"
+  ],
+  "checks": [
+    "php-fpm -t  # syntax check before reload",
+    "systemctl status php8.3-fpm --no-pager  # or php-fpm on RHEL",
+    "ls -la /run/php/  # socket ownership",
+    "grep -rE '^(user|group|listen|pm\\.|php_admin)' /etc/php/*/fpm/pool.d/",
+    "journalctl -u php8.3-fpm --since '10 minutes ago' --no-pager",
+    "tail -n 30 /var/log/php8.3-fpm.log 2>/dev/null"
+  ],
+  "fixes": [
+    {"issue": "user www-data for a site pool", "fix": "set user = <site_user> and group = <site_group> in the pool file, then systemctl reload php8.3-fpm"},
+    {"issue": "socket owned by root", "fix": "set listen.owner = www-data and listen.group = www-data, then reload php-fpm"},
+    {"issue": "pm.max_children too low", "fix": "raise pm.max_children (calculate from RAM / per-worker usage), then reload"},
+    {"issue": "pm.max_children too high", "fix": "lower pm.max_children to fit RAM; check with free -m and ps aux | grep php-fpm"},
+    {"issue": "open_basedir not set", "fix": "set php_admin_value[open_basedir] = <site_root>:/tmp and reload"},
+    {"issue": "display_errors on", "fix": "set php_admin_flag[display_errors] = off and php_admin_flag[log_errors] = on, then reload"},
+    {"issue": "no error_log", "fix": "set php_admin_value[error_log] = /var/log/php-fpm/<site>.log and reload"},
+    {"issue": "fastcgi_pass mismatch", "fix": "set fastcgi_pass in Nginx to match the pool's listen address exactly, then nginx -t && systemctl reload nginx"},
+    {"issue": "socket version mismatch", "fix": "make the Nginx fastcgi_pass path match the installed PHP version socket, then reload nginx"},
+    {"issue": "pool user does not own site files", "fix": "chown -R <site_user>:<site_group> <site_root> and reload"},
+    {"issue": "listen.mode 0666", "fix": "set listen.mode = 0660 and reload"}
+  ],
+  "do_not_flag": [
+    "user www-data for the default www pool — the package default, correct",
+    "listen on a unix socket — correct; TCP 127.0.0.1:9000 is also valid",
+    "pm = dynamic — the default, correct",
+    "pm.max_children = 5 on a small host — acceptable if the RAM fits",
+    "display_errors off — correct for production",
+    "the default www pool exists alongside the site pools — correct",
+    "php_admin_value not set when the site has no special needs — correct",
+    "the pool file in /etc/php/8.3/fpm/pool.d/ — correct path for Ubuntu 24.04"
+  ],
+  "related": ["nginx-site", "php-zone", "ubuntu-24.04", "centos-stream-9", "drupal_composer_drush", "wordpress_and_redis"]
+}

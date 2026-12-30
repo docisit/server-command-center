@@ -1,0 +1,30 @@
+{
+  "name": "app-apache",
+  "kind": "app",
+  "what": "Apache HTTP Server (apache2 on Ubuntu/Debian, httpd on RHEL) configured with MPM Event, PHP-FPM proxy_fcgi, mod_rewrite, and SSL for standalone hosting or migrated Plesk/cPanel sites.",
+  "detect": [
+    "command -v apache2 || command -v httpd",
+    "systemctl is-active apache2 || systemctl is-active httpd",
+    "test -d /etc/apache2 || test -d /etc/httpd"
+  ],
+  "install": [
+    "apt-get update && apt-get install -y apache2",
+    "a2enmod rewrite ssl headers proxy proxy_http proxy_fcgi setenvif",
+    "systemctl enable --now apache2"
+  ],
+  "verify": [
+    "apache2ctl -M",
+    "apache2ctl configtest",
+    "systemctl status apache2 --no-pager"
+  ],
+  "rollback": [
+    "systemctl stop apache2",
+    "apt-get purge -y apache2 apache2-utils"
+  ],
+  "config_files": [
+    "/etc/apache2/apache2.conf",
+    "/etc/apache2/ports.conf",
+    "/etc/apache2/sites-available/<domain>.conf"
+  ],
+  "related": ["apache", "apache-site", "php-fpm-pool", "app-drupal", "migrator"]
+}

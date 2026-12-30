@@ -1,0 +1,26 @@
+{
+  "name": "app-nodejs",
+  "kind": "app",
+  "what": "Node.js 20.x LTS runtime and npm package manager installed via NodeSource for running JavaScript/TypeScript backends, APIs, and build pipelines.",
+  "detect": [
+    "command -v node",
+    "command -v npm"
+  ],
+  "install": [
+    "curl -fsSL https://nodesource.com | bash -",
+    "apt-get install -y nodejs"
+  ],
+  "verify": [
+    "node --version",
+    "npm --version"
+  ],
+  "rollback": [
+    "apt-get purge -y nodejs",
+    "rm -f /etc/apt/sources.list.d/nodesource.sources /usr/share/keyrings/nodesource.gpg"
+  ],
+  "config_files": [
+    "/opt/<app>/package.json",
+    "/opt/<app>/.env"
+  ],
+  "related": ["app-pm2", "app-nextjs", "pm2-ecosystem", "domain-env-variables"]
+}

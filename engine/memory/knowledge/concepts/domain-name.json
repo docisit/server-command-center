@@ -1,0 +1,28 @@
+{
+  "name": "domain-name",
+  "kind": "concepts",
+  "what": "A domain name in SCC: the registered name (e.g. example.com), its DNS zone, its A/AAAA records, and how SCC binds a domain to a server IP and a document root. This is the naming concept — where the site files live is covered by site-layout, and the per-site Nginx config is covered by nginx-site.",
+  "where": "Top Navigation Bar -> Domains -> DomainInventoryPanel; DNS is managed at the registrar or a DNS provider, and SCC reads it via diagnostics.dns_mail",
+  "ui_path": "Top Navigation Bar -> Domains -> DomainInventoryPanel -> + Add Website/Subdomain",
+  "key_ideas": [
+    "A domain is registered at a registrar (Namecheap, Cloudflare, GoDaddy, etc.); SCC does not register domains — it binds them to a server",
+    "DNS resolution: an A record points the domain at an IPv4 address; an AAAA record points it at an IPv6 address; both are needed for dual-stack",
+    "The apex (example.com) and the www subdomain (www.example.com) are separate DNS names — both need A/AAAA records, and the Nginx server_name must list both",
+    "SCC's DomainInventoryPanel records the domain, the server IP it resolves to, the Linux owner user for the site, and the document root",
+    "The document root depends on the site kind: static sites go in /var/www/<domain>/public_html; apps go in /opt/<app>/ (see site-layout)",
+    "A domain is not the same as a website — one domain can host multiple subdomains (each with its own Nginx server block and root), and one server can host many domains",
+    "The DNS zone is the set of records for the domain: A, AAAA, MX, TXT (SPF/DKIM/DMARC), CNAME, NS; SCC reads it via diagnostics.dns_mail and does not host it unless the user points NS at the server",
+    "Let's Encrypt TLS requires the domain to resolve to the server IP before certbot can issue the certificate — DNS first, then certbot"
+  ],
+  "common_questions": [
+    {"q": "do I need to point my domain at the server before adding it in SCC?", "a": "Yes for TLS — Let's Encrypt validates by resolving the domain to your server. You can add the domain in SCC first (it records the config), but certbot will fail until DNS resolves to the server IP."},
+    {"q": "what is the difference between the apex and www?", "a": "They are separate DNS names. example.com and www.example.com each need their own A/AAAA record. In Nginx, list both in server_name: server_name example.com www.example.com;"},
+    {"q": "where does the site's files go?", "a": "Static sites: /var/www/<domain>/public_html. Apps: /opt/<app>/. The layout is a per-host fact — see site-layout. SCC reads layout.static_root and layout.app_root before proposing a path."},
+    {"q": "do I need a separate domain for each subdomain?", "a": "No. A subdomain is a name under the same registered domain — sub.example.com is a DNS record under example.com, not a separate registration. See sub-domain."},
+    {"q": "can one server host many domains?", "a": "Yes. Each domain gets its own Nginx server block (sites-available/<domain>.conf) and its own document root. The server_name directive tells Nginx which block handles which domain."},
+    {"q": "where is DNS managed?", "a": "At the registrar or a DNS provider (Cloudflare, Route 53, etc.). SCC reads the records via diagnostics.dns_mail but does not host the zone unless you point NS records at the server and install a DNS server (BIND, PowerDNS)."}
+  ],
+  "related": ["sub-domain", "site-layout", "terminal", "users"],
+  "related_tools": ["diagnostics.dns_mail", "memory.active_facts"],
+  "detect": ["/var/www/", "/opt/"]
+}

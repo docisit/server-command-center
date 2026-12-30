@@ -1,0 +1,27 @@
+{
+  "name": "app-lxc",
+  "kind": "app",
+  "what": "Linux Containers (LXC/Incus) lightweight OS-level virtualization used by SCC Sandbox mode to spin up isolated Ubuntu/Debian test environments without full VM overhead.",
+  "detect": [
+    "command -v lxc-ls || command -v lxc",
+    "test -d /var/lib/lxc || test -d /var/snap/lxd"
+  ],
+  "install": [
+    "apt-get update && apt-get install -y lxc lxc-templates uidmap bridge-utils",
+    "systemctl enable --now lxc-net"
+  ],
+  "verify": [
+    "lxc-checkconfig",
+    "lxc-ls --fancy",
+    "systemctl status lxc-net --no-pager"
+  ],
+  "rollback": [
+    "systemctl stop lxc-net",
+    "apt-get purge -y lxc lxc-templates"
+  ],
+  "config_files": [
+    "/etc/lxc/default.conf",
+    "/etc/default/lxc-net"
+  ],
+  "related": ["sandbox", "app-docker", "app-kubernetes"]
+}

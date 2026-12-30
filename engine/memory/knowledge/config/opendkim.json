@@ -1,0 +1,76 @@
+{
+  "name": "opendkim",
+  "kind": "config",
+  "what": "OpenDKIM milter configuration in /etc/opendkim.conf and key/signing mapping tables. Cryptographically signs outbound email with DKIM keys and verifies inbound DKIM signatures via Postfix milter integration.",
+  "where": "/etc/opendkim.conf (main daemon config); /etc/opendkim/key.table; /etc/opendkim/signing.table; /etc/opendkim/trusted.hosts; /etc/opendkim/keys/<domain>/<selector>.private",
+  "detect": [
+    "/etc/opendkim.conf",
+    "/etc/opendkim/",
+    "/var/log/mail.log"
+  ],
+  "key_fields": {
+    "Socket": "milter listener socket shared with Postfix; e.g. inet:8891@localhost or local:/var/spool/postfix/opendkim/opendkim.sock",
+    "Mode": "sv signs outbound mail and verifies inbound mail; s signs only; v verifies only",
+    "Canonicalization": "relaxed/simple or relaxed/relaxed; relaxed/relaxed survives minor whitespace/header reformatting by relays",
+    "SubDomains": "yes/no; yes allows signing subdomains using the parent domain rule",
+    "KeyTable": "path to /etc/opendkim/key.table mapping key names to domain:selector:/path/to/private.key",
+    "SigningTable": "path to /etc/opendkim/signing.table (prefix with refile: when using wildcards like *@example.com)",
+    "ExternalIgnoreList / InternalHosts": "path to /etc/opendkim/trusted.hosts listing 127.0.0.1, localhost, and server IPs/domains whose mail should be signed",
+    "UserID": "opendkim (or opendkim:postfix when using a Unix socket inside Postfix chroot)",
+    "UMask": "002 or 007 so Postfix can access the Unix socket if socket-based milter is used"
+  },
+  "common_issues": [
+    "Socket mismatch between /etc/opendkim.conf and Postfix main.cf smtpd_milters \u2014 Postfix logs 'connect to Milter service ... Connection refused' or 'No such file or directory'",
+    "Unix socket placed outside /var/spool/postfix while Postfix smtpd runs chrooted \u2014 Postfix cannot reach the socket",
+    "private key file permissions too open (not 0600 or not owned by opendkim:opendkim) \u2014 OpenDKIM refuses to load the key with 'key data is not secure'",
+    "SigningTable uses *@domain.com without the 'refile:' prefix in opendkim.conf \u2014 wildcard matching fails silently and outbound mail is unsigned",
+    "trusted.hosts missing localhost, 127.0.0.1, or the server's public IP/hostname \u2014 OpenDKIM treats outbound mail as external and verifies instead of signing",
+    "DNS TXT record at <selector>._domainkey.<domain> missing, truncated over 255 chars without split quotes, or mismatched with .private key \u2014 opendkim-testkey fails",
+    "Mode set to 'v' instead of 'sv' \u2014 daemon verifies inbound mail but never signs outbound mail"
+  ],
+  "checks": [
+    "systemctl status opendkim --no-pager",
+    "opendkim-testkey -vvv",
+    "opendkim-testkey -d <domain> -s <selector> -vvv",
+    "ss -ltnp | grep :8891",
+    "postconf smtpd_milters non_smtpd_milters milter_default_action",
+    "grep -vE '^\\s*(#|$)' /etc/opendkim.conf",
+    "ls -la /etc/opendkim/keys/ /etc/opendkim/keys/*/",
+    "grep -i opendkim /var/log/mail.log | tail -n 30"
+  ],
+  "fixes": [
+    {
+      "issue": "key data is not secure (bad private key permissions)",
+      "fix": "run chown -R opendkim:opendkim /etc/opendkim/keys && chmod 700 /etc/opendkim/keys && chmod 600 /etc/opendkim/keys/*/*.private && systemctl restart opendkim"
+    },
+    {
+      "issue": "Socket mismatch with Postfix or chroot path error",
+      "fix": "use Socket inet:8891@localhost in /etc/opendkim.conf and set smtpd_milters = inet:127.0.0.1:8891 and non_smtpd_milters = $smtpd_milters in Postfix main.cf, then restart opendkim and reload postfix"
+    },
+    {
+      "issue": "SigningTable wildcard not matching",
+      "fix": "ensure /etc/opendkim.conf uses SigningTable refile:/etc/opendkim/signing.table and restart opendkim"
+    },
+    {
+      "issue": "outbound mail not being signed",
+      "fix": "verify Mode sv in /etc/opendkim.conf, confirm 127.0.0.1, localhost, and the sending domain/IP are listed in /etc/opendkim/trusted.hosts, and restart opendkim"
+    },
+    {
+      "issue": "opendkim-testkey DNS mismatch",
+      "fix": "publish the exact p= public key from /etc/opendkim/keys/<domain>/<selector>.txt to the <selector>._domainkey.<domain> TXT DNS record and re-test with opendkim-testkey -d <domain> -s <selector> -vvv"
+    }
+  ],
+  "do_not_flag": [
+    "Socket inet:8891@localhost bound only to 127.0.0.1 \u2014 intended so only local Postfix can talk to the milter",
+    "opendkim-testkey warning 'key not secure' when DNSSEC is not enabled on the domain \u2014 informational warning, not a broken DKIM signature",
+    "Canonicalization relaxed/relaxed \u2014 preferred over simple/simple for avoiding false DKIM failures in transit",
+    "Unix socket at /var/spool/postfix/opendkim/opendkim.sock when Postfix smtpd_milters uses local:opendkim/opendkim.sock \u2014 valid chroot-relative socket layout"
+  ],
+  "related": [
+    "postfix-main",
+    "postfix-master",
+    "dns-zone",
+    "email",
+    "ubuntu-24.04"
+  ]
+}

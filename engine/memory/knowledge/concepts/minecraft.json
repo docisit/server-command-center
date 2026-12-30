@@ -1,0 +1,19 @@
+{
+  "name": "minecraft",
+  "kind": "concepts",
+  "what": "The Minecraft server hosting and management module in SCC for provisioning Java/Paper/Purpur game servers, managing RAM/JVM flags, monitoring console logs, and opening TCP/UDP game ports.",
+  "where": "Top Navigation Bar -> Game Servers -> MinecraftPanel",
+  "ui_path": "Top Navigation Bar -> Extensions / Game Servers -> Minecraft Server Control",
+  "key_ideas": [
+    "Provisions isolated Minecraft server instances (Vanilla, Paper, or Purpur) under a dedicated non-root system user and systemd unit",
+    "Configures JVM heap limits (-Xms / -Xmx) safely below total system RAM so the Linux kernel OOM killer does not terminate the server",
+    "Manages server.properties, whitelist.json, ops.json, and automated world backups",
+    "Opens TCP/UDP port 25565 (or custom port) in UFW/firewalld when toggled public"
+  ],
+  "common_questions": [
+    {"q": "how much RAM should I allocate to a Minecraft server?", "a": "Leave at least 1.5 to 2 GB of RAM free for Ubuntu and background services; set -Xms and -Xmx to the same value within the remaining memory."},
+    {"q": "why can't players connect to my Minecraft server?", "a": "Check that the systemd service is active, eula=true is set in eula.txt, and TCP/UDP port 25565 is allowed in UFW or firewalld."}
+  ],
+  "related": ["users", "ufw-rules", "firewalld-rules", "backup", "terminal"],
+  "related_tools": ["memory.get_knowledge", "memory.resolve_path"]
+}

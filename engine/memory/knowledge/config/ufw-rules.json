@@ -1,0 +1,62 @@
+{
+  "name": "ufw-rules",
+  "kind": "config",
+  "what": "UFW (Uncomplicated Firewall) configuration on Debian/Ubuntu. Default policies, allowed ports, and application profiles. The default firewall on Ubuntu 24.04.",
+  "where": "/etc/ufw/ (ufw.conf, user.rules, user6.rules, before.rules, after.rules, applications.d/) and /etc/default/ufw",
+  "detect": ["/etc/ufw/", "/etc/default/ufw", "/var/log/ufw.log"],
+  "key_fields": {
+    "DEFAULT_INPUT_POLICY": "default inbound action (DROP or ACCEPT) in /etc/default/ufw; should be DROP",
+    "DEFAULT_OUTPUT_POLICY": "default outbound action; usually ACCEPT",
+    "DEFAULT_FORWARD_POLICY": "default forward action; DROP unless the server routes traffic",
+    "IPV6": "yes/no in /etc/default/ufw; yes on modern servers",
+    "ENABLED": "yes/no in /etc/ufw/ufw.conf; must be yes for the firewall to be active",
+    "LOGLEVEL": "low/medium/high in ufw.conf; low is the default",
+    "allow": "permit a port/protocol/from; e.g. ufw allow 22/tcp",
+    "deny": "reject with no reply; e.g. ufw deny 22/tcp",
+    "reject": "reject with an ICMP/TCP reset; noisier than deny",
+    "limit": "allow with rate limiting (6 connections per 30 seconds per IP); good for SSH",
+    "from <cidr> to any port <port>": "source-scoped rule; preferred for admin ports",
+    "application profile": "named rules in /etc/ufw/applications.d/ (e.g. OpenSSH, Nginx Full)"
+  },
+  "common_issues": [
+    "UFW inactive on a fresh server — the default before onboarding; SCC enables it during onboarding",
+    "port 22 allowed but the hardened SSH port 22 is not — lockout after hardening",
+    "SSH port allowed only from the admin IP but the admin IP changed — lockout",
+    "DEFAULT_INPUT_POLICY ACCEPT — effectively no firewall",
+    "ufw installed on CentOS — wrong firewall; remove ufw and use firewalld",
+    "duplicate rules — ufw allows duplicates; use ufw status numbered to audit",
+    "rule added with the wrong protocol (tcp vs udp) — port appears allowed but service is unreachable",
+    "LogLevel high on a busy server — log noise; use low or medium",
+    "IPv6 disabled in /etc/default/ufw — IPv6 traffic bypasses the firewall",
+    "rule order matters for deny-before-allow — ufw evaluates rules in order; put denies before allows when using both"
+  ],
+  "checks": [
+    "ufw status verbose",
+    "ufw status numbered",
+    "grep -E '^(DEFAULT_INPUT_POLICY|DEFAULT_OUTPUT_POLICY|DEFAULT_FORWARD_POLICY|IPV6)' /etc/default/ufw",
+    "grep -E '^(ENABLED|LOGLEVEL)' /etc/ufw/ufw.conf",
+    "ss -ltnp | grep -E ':(22|22)'",
+    "journalctl -u ufw --since '10 minutes ago' --no-pager"
+  ],
+  "fixes": [
+    {"issue": "UFW inactive before onboarding", "fix": "ufw allow 22/tcp FIRST, then ufw enable — never enable before the SSH port is allowed"},
+    {"issue": "port 22 not allowed", "fix": "ufw allow 22/tcp — and do this BEFORE moving sshd to 22"},
+    {"issue": "port 22 allowed but 22 not", "fix": "ufw allow 22/tcp, confirm with ufw status, then move sshd and close 22"},
+    {"issue": "SSH port scoped to a stale admin IP", "fix": "ufw delete allow from <old_ip> to any port 22, then ufw allow from <new_ip> to any port 22"},
+    {"issue": "DEFAULT_INPUT_POLICY ACCEPT", "fix": "set DEFAULT_INPUT_POLICY=\"DROP\" in /etc/default/ufw and ufw reload"},
+    {"issue": "ufw installed on CentOS", "fix": "dnf remove -y ufw; systemctl enable --now firewalld"},
+    {"issue": "duplicate rules", "fix": "ufw status numbered; delete duplicates with ufw delete <number>"},
+    {"issue": "IPv6 disabled", "fix": "set IPV6=yes in /etc/default/ufw and ufw reload"},
+    {"issue": "LogLevel high", "fix": "set LOGLEVEL=low in /etc/ufw/ufw.conf and ufw reload"}
+  ],
+  "do_not_flag": [
+    "UFW inactive on a fresh server before onboarding — this is the default, not a finding",
+    "port 22 allowed before onboarding — SCC moves SSH to 22 and closes 22 during onboarding",
+    "port 22 allowed — this is the hardened SSH port, correct",
+    "port 22 denied — correct after hardening; port 22 is closed by design",
+    "ufw installed on Ubuntu — correct; firewalld is RHEL-family",
+    "SSH port scoped to an admin IP — this is intentional source restriction, not a finding"
+  ],
+  "rollback_note": "Every UFW change that touches the SSH port is applied with a 60-second rollback timer. The SSH session is held open during the window; if it dies or the user does not click Keep, UFW reverts to the pre-change ruleset and the session reconnects on the old port. The order is always: allow the new port, then change sshd, then reload, then close the old port.",
+  "related": ["firewalld-rules", "sshd-config", "fail2ban-jail", "ubuntu-24.04", "ssh_hardened_port_and_fail2ban_audit"]
+}

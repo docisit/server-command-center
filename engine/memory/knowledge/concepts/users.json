@@ -1,0 +1,19 @@
+{
+  "name": "users",
+  "kind": "concepts",
+  "what": "The Users panel in SCC and the Linux user-isolation model separating admin SSH accounts, per-site system owners, and chrooted SFTP users.",
+  "where": "Top Navigation Bar -> Users -> UsersPanel",
+  "ui_path": "Top Navigation Bar -> Users -> System Accounts, SSH Keys & SFTP Isolation",
+  "key_ideas": [
+    "Separates the sudo-capable admin account (such as sysadmin) from unprivileged site-owner accounts so a compromised web app cannot escalate to root",
+    "Enforces SSH public-key authentication and pairs with sshd_config AllowUsers to block unauthorized login attempts",
+    "Supports chrooted SFTP-only accounts locked to a specific site directory without granting shell access",
+    "Manages per-user disk quotas and authorized_keys rotation directly from the UI"
+  ],
+  "common_questions": [
+    {"q": "how do I add an SSH public key or create a site user in SCC?", "a": "Open the Users panel from the top navigation bar to create a Linux user, assign SSH public keys, or configure a chrooted SFTP directory."},
+    {"q": "why shouldn't all websites run under root or the main admin user?", "a": "Isolating each site under its own Linux user prevents a vulnerability in one website from reading or modifying files belonging to other domains."}
+  ],
+  "related": ["sshd-config", "file-manager", "site-layout", "terminal"],
+  "related_tools": ["memory.get_knowledge", "memory.resolve_path", "memory.active_facts"]
+}

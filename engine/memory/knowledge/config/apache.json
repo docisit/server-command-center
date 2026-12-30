@@ -1,0 +1,45 @@
+{
+  "name": "apache",
+  "kind": "config",
+  "what": "Global Apache HTTP Server configuration in /etc/apache2/apache2.conf (or /etc/httpd/conf/httpd.conf). Controls MPM worker model, ServerTokens hardening, KeepAlive, and module includes.",
+  "where": "/etc/apache2/apache2.conf, /etc/apache2/ports.conf, /etc/apache2/conf-enabled/*.conf (Ubuntu/Debian); /etc/httpd/conf/httpd.conf (RHEL)",
+  "detect": [
+    "/etc/apache2/apache2.conf",
+    "/etc/httpd/conf/httpd.conf"
+  ],
+  "key_fields": {
+    "ServerTokens": "Prod hides Apache version and OS info in response headers; OS or Full leaks version details",
+    "ServerSignature": "Off disables Apache version footers on generated 403/404 error pages",
+    "TraceEnable": "Off blocks HTTP TRACE cross-site tracing requests",
+    "MPM (mpm_event vs mpm_prefork)": "mpm_event with PHP-FPM is fast and low-memory; mpm_prefork with mod_php uses heavy RAM per connection",
+    "KeepAlive": "On improves latency for multiple assets; keep KeepAliveTimeout low (2-5 seconds)",
+    "ports.conf Listen": "80 and 443 when standalone; change to 127.0.0.1:8080 if Nginx sits in front as reverse proxy"
+  },
+  "common_issues": [
+    "ServerTokens OS or Full — leaks Apache and Ubuntu/OS version in Server header",
+    "mpm_prefork enabled with mod_php on a small VPS — high memory usage under concurrent traffic",
+    "Apache and Nginx both configured to listen on 0.0.0.0:80 — port 80 bind conflict prevents one service from starting",
+    "mod_rewrite or mod_headers disabled — Drupal clean URLs and security headers fail"
+  ],
+  "checks": [
+    "apache2ctl configtest",
+    "apache2ctl -M | grep -E 'mpm_|rewrite|ssl|headers|proxy_fcgi'",
+    "grep -rnE '^(ServerTokens|ServerSignature|TraceEnable|KeepAlive)' /etc/apache2/",
+    "ss -ltnp | grep -E ':(80|443|8080)\\b'"
+  ],
+  "fixes": [
+    {
+      "issue": "ServerTokens leaking version info",
+      "fix": "set ServerTokens Prod and ServerSignature Off in /etc/apache2/conf-available/security.conf, run apache2ctl configtest, and reload apache2"
+    },
+    {
+      "issue": "port 80 conflict with Nginx",
+      "fix": "if Nginx is the edge proxy, change Listen 80 to Listen 127.0.0.1:8080 in /etc/apache2/ports.conf and vhosts, then reload apache2"
+    }
+  ],
+  "do_not_flag": [
+    "Apache listening on 127.0.0.1:8080 behind Nginx — valid hybrid reverse-proxy setup used by Plesk and legacy PHP apps",
+    "mpm_event enabled instead of mpm_prefork — modern best practice when paired with PHP-FPM"
+  ],
+  "related": ["app-apache", "apache-site", "nginx", "php-fpm-pool", "ubuntu-24.04"]
+}

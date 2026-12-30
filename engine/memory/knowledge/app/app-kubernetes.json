@@ -1,0 +1,26 @@
+{
+  "name": "app-kubernetes",
+  "kind": "app",
+  "what": "Kubernetes container orchestration cluster (k3s lightweight single-node/edge or kubeadm) managed via kubectl for multi-container workloads.",
+  "detect": [
+    "command -v kubectl",
+    "systemctl is-active k3s || systemctl is-active kubelet",
+    "test -f /etc/rancher/k3s/k3s.yaml || test -d /etc/kubernetes"
+  ],
+  "install": [
+    "curl -sfL https://k3s.io | sh -"
+  ],
+  "verify": [
+    "kubectl version --client",
+    "kubectl get nodes",
+    "kubectl get pods -A"
+  ],
+  "rollback": [
+    "/usr/local/bin/k3s-uninstall.sh"
+  ],
+  "config_files": [
+    "/etc/rancher/k3s/k3s.yaml",
+    "/etc/kubernetes/admin.conf"
+  ],
+  "related": ["app-docker", "app-lxc", "fleet"]
+}

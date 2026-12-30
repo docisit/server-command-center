@@ -1,0 +1,28 @@
+{
+  "name": "app-redis",
+  "kind": "app",
+  "what": "Redis in-memory key-value cache and session/queue store bound to 127.0.0.1:6379 for Next.js, Django, Drupal, and Node.js apps.",
+  "detect": [
+    "command -v redis-server",
+    "systemctl is-active redis-server || systemctl is-active redis",
+    "test -f /etc/redis/redis.conf"
+  ],
+  "install": [
+    "apt-get update && apt-get install -y redis-server",
+    "systemctl enable --now redis-server"
+  ],
+  "verify": [
+    "redis-cli ping",
+    "systemctl status redis-server --no-pager",
+    "ss -ltnp | grep :6379"
+  ],
+  "rollback": [
+    "systemctl stop redis-server",
+    "apt-get purge -y redis-server"
+  ],
+  "config_files": [
+    "/etc/redis/redis.conf"
+  ],
+  "related": ["app-nextjs", "app-drupal", "nextjs_django_python_venv"]
+}
+

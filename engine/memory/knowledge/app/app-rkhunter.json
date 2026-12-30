@@ -1,0 +1,32 @@
+{
+  "name": "app-rkhunter",
+  "kind": "app",
+  "what": "Rootkit Hunter (rkhunter) security scanner that checks for rootkits, backdoors, hidden files, and suspicious local binary modifications.",
+  "detect": [
+    "command -v rkhunter",
+    "test -f /etc/rkhunter.conf"
+  ],
+  "install": [
+    "apt-get update && apt-get install -y rkhunter",
+    "rkhunter --propupd"
+  ],
+  "verify": [
+    "rkhunter --version",
+    "rkhunter --check --sk --rwo"
+  ],
+  "rollback": [
+    "apt-get purge -y rkhunter"
+  ],
+  "config_files": [
+    "/etc/rkhunter.conf",
+    "/etc/default/rkhunter",
+    "/var/log/rkhunter.log"
+  ],
+  "related": [
+    "audit",
+    "extensions",
+    "app-lynis",
+    "app-clamav",
+    "sshd-config"
+  ]
+}

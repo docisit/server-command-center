@@ -1,0 +1,30 @@
+{
+  "name": "app-python",
+  "kind": "app",
+  "what": "Python 3 runtime, pip package manager, and python3-venv isolated virtual environment tooling for Django, FastAPI, and server automation workers.",
+  "detect": [
+    "command -v python3",
+    "python3 -m venv --help >/dev/null 2>&1"
+  ],
+  "install": [
+    "apt-get update && apt-get install -y python3 python3-pip python3-venv python3-dev build-essential"
+  ],
+  "verify": [
+    "python3 --version",
+    "pip3 --version"
+  ],
+  "rollback": [
+    "apt-get purge -y python3-venv python3-pip"
+  ],
+  "config_files": [
+    "/opt/<app>/requirements.txt",
+    "/opt/<app>/.env"
+  ],
+  "related": [
+    "nextjs_django_python_venv",
+    "systemd-unit",
+    "nginx-site",
+    "domain-env-variables",
+    "extensions"
+  ]
+}

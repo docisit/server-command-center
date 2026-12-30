@@ -1,0 +1,93 @@
+{
+  "name": "dns-zone",
+  "kind": "config",
+  "what": "DNS zone records — authoritative A, AAAA, CNAME, MX, TXT (SPF, DKIM, DMARC), and PTR records required for web routing and email deliverability.",
+  "where": "Authoritative DNS provider (Cloudflare, Route53, PowerDNS, BIND zone file) + hosting provider rDNS/PTR panel",
+  "detect": [
+    "/etc/bind/db.*",
+    "/etc/nsd/*.zone",
+    "/var/named/*.db"
+  ],
+  "key_fields": {
+    "@ A": "root domain IPv4 address — points to server public IP",
+    "www CNAME": "www subdomain alias — points to {{DOMAIN}}. (or A record to server IP)",
+    "@ MX": "mail exchanger record — points to mail.{{DOMAIN}}. (must resolve to an A/AAAA record, never a CNAME)",
+    "mail A": "mail server host IPv4 address — must match Postfix myhostname and reverse PTR IP",
+    "@ TXT (SPF)": "Sender Policy Framework — e.g. 'v=spf1 a mx ip4:{{TARGET_IP}} -all' authorizing sending IPs",
+    "default._domainkey TXT (DKIM)": "DKIM public key record — '<selector>._domainkey' matching OpenDKIM/Rspamd signing key",
+    "_dmarc TXT": "DMARC policy record — e.g. 'v=DMARC1; p=quarantine; rua=mailto:postmaster@{{DOMAIN}}'",
+    "PTR (rDNS)": "reverse DNS on server IP — set at VPS/bare-metal host (e.g. Nocix) to match mail.{{DOMAIN}}."
+  },
+  "template_records": {
+    "zone": "{{DOMAIN}}.",
+    "records": [
+      { "op": "ADD", "name": "@", "type": "A", "ttl": 3600, "content": "{{TARGET_IP}}" },
+      { "op": "ADD", "name": "www", "type": "CNAME", "ttl": 3600, "content": "{{DOMAIN}}." },
+      { "op": "ADD", "name": "@", "type": "MX", "ttl": 3600, "priority": 10, "content": "mail.{{DOMAIN}}." },
+      { "op": "ADD", "name": "mail", "type": "A", "ttl": 3600, "content": "{{TARGET_IP}}" },
+      { "op": "ADD", "name": "@", "type": "TXT", "ttl": 3600, "content": "v=spf1 a mx ip4:{{TARGET_IP}} -all" },
+      { "op": "ADD", "name": "_dmarc", "type": "TXT", "ttl": 3600, "content": "v=DMARC1; p=none; rua=mailto:postmaster@{{DOMAIN}}" }
+    ]
+  },
+  "common_issues": [
+    "missing or mismatched PTR (rDNS) record — Gmail/Microsoft reject or spam-folder outbound mail when reverse IP does not match Postfix myhostname",
+    "MX record points to a CNAME or raw IP — violates RFC 5321; MX must point to an A/AAAA hostname like mail.{{DOMAIN}}.",
+    "multiple SPF TXT records on root domain — causes SPF PermError; a domain must have only one v=spf1 record",
+    "SPF record missing sending server IP or smarthost include — outbound mail fails SPF alignment",
+    "missing DKIM TXT record or selector mismatch — receiving servers fail DKIM signature verification",
+    "missing _dmarc TXT record — bulk senders (Gmail/Yahoo) reject or quarantine mail without DMARC",
+    "Cloudflare orange-cloud proxy enabled on mail A record — breaks SMTP/IMAP ports (25, 465, 587, 993); mail subdomain must be DNS-only (grey cloud)",
+    "missing trailing dot in BIND/API zone targets — causes double-domain corruption like example.com"
+  ],
+  "checks": [
+    "dig +short A {{DOMAIN}}  # check root A record",
+    "dig +short MX {{DOMAIN}}  # check mail exchanger priority and target",
+    "dig +short A mail.{{DOMAIN}}  # verify MX target resolves to server IP",
+    "dig +short TXT {{DOMAIN}}  # inspect SPF record (verify single v=spf1 entry)",
+    "dig +short TXT default._domainkey.{{DOMAIN}}  # verify DKIM public key record",
+    "dig +short TXT _dmarc.{{DOMAIN}}  # verify DMARC policy",
+    "dig -x {{TARGET_IP}} +short  # verify reverse DNS (PTR) matches mail.{{DOMAIN}}."
+  ],
+  "fixes": [
+    {
+      "issue": "missing or mismatched PTR record",
+      "fix": "update the reverse DNS (rDNS/PTR) for {{TARGET_IP}} in your hosting provider's IP/network portal to mail.{{DOMAIN}}., then verify with dig -x {{TARGET_IP}} +short"
+    },
+    {
+      "issue": "MX points to CNAME or IP",
+      "fix": "create an A record 'mail' pointing to {{TARGET_IP}} and set the @ MX record to priority 10 pointing to mail.{{DOMAIN}}."
+    },
+    {
+      "issue": "multiple SPF records",
+      "fix": "merge all authorized IPs and include: mechanisms into a single TXT record starting with 'v=spf1' and ending with '-all' or '~all', then delete duplicate v=spf1 TXT records"
+    },
+    {
+      "issue": "SPF missing server IP or relay",
+      "fix": "update the @ TXT SPF record to include 'ip4:{{TARGET_IP}}' (and 'include:<relay_domain>' if using an external SMTP relay), keeping total DNS lookups under 10"
+    },
+    {
+      "issue": "missing DKIM record",
+      "fix": "copy the public key from /etc/opendkim/keys/{{DOMAIN}}/default.txt and add a TXT record at default._domainkey with 'v=DKIM1; h=sha256; k=rsa; p=<public_key>'"
+    },
+    {
+      "issue": "missing DMARC record",
+      "fix": "add a TXT record at _dmarc with 'v=DMARC1; p=none; rua=mailto:postmaster@{{DOMAIN}}' initially, then tighten to p=quarantine or p=reject once SPF/DKIM pass"
+    },
+    {
+      "issue": "Cloudflare proxy enabled on mail record",
+      "fix": "switch the 'mail' A record from Proxied (orange cloud) to DNS Only (grey cloud) so SMTP/IMAP traffic reaches {{TARGET_IP}} directly"
+    },
+    {
+      "issue": "missing trailing dot on FQDN target",
+      "fix": "append a trailing '.' to FQDN targets (e.g. 'mail.{{DOMAIN}}.') in BIND zone files and structured DNS APIs"
+    }
+  ],
+  "do_not_flag": [
+    "_dmarc with p=none — valid during initial warmup/monitoring phase before enforcing p=quarantine or p=reject",
+    "no AAAA record — valid on IPv4-only servers where Postfix inet_protocols = ipv4",
+    "SPF ending with ~all (softfail) instead of -all (hardfail) — acceptable when forwarding or testing new relays",
+    "www implemented as an A record instead of a CNAME — valid alternative to CNAME",
+    "custom DKIM selector name instead of 'default' (e.g. s1._domainkey or mail._domainkey) — valid as long as it matches OpenDKIM/Rspamd config"
+  ],
+  "related": ["postfix-main", "postfix-master", "email_dovecot_ptr_smarthost", "opendkim"]
+}

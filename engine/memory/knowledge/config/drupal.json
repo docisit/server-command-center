@@ -1,0 +1,81 @@
+{
+  "name": "drupal",
+  "kind": "config",
+  "what": "Drupal 10/11 site configuration in settings.php, services.yml, and composer.json. Controls database connections, trusted_host_patterns, private file paths, hash_salt, error hiding, and strict read-only file permissions.",
+  "where": "/opt/drupal/web/sites/default/settings.php, /opt/drupal/web/sites/default/services.yml, and /opt/drupal/composer.json (or per-host layout.drupal_root)",
+  "detect": [
+    "/opt/drupal/",
+    "/opt/drupal/web/sites/default/settings.php",
+    "/opt/drupal/composer.json"
+  ],
+  "key_fields": {
+    "$databases['default']['default']": "MariaDB/MySQL or PostgreSQL connection array (database, username, password, host, port, driver); keep host as 127.0.0.1 or localhost",
+    "$settings['trusted_host_patterns']": "regex allowlist of valid Host headers (e.g. ['^example\\.com$', '^www\\.example\\.com$']); prevents HTTP Host header spoofing attacks",
+    "$settings['hash_salt']": "cryptographic random string used for form tokens and one-time login links; never commit to public git or leave blank",
+    "$settings['file_private_path']": "directory for private uploads stored strictly outside the public web/ root (e.g. /opt/drupal/private); never inside web/sites/default/files",
+    "$settings['file_public_path']": "public uploads folder relative to web/ (default sites/default/files), owned by www-data with PHP execution blocked",
+    "$settings['config_sync_directory']": "exported YAML configuration directory kept outside web/ (e.g. ../config/sync)",
+    "$config['system.logging']['error_level']": "must be 'hide' in production so PHP stack traces and database errors are never rendered to visitors",
+    "settings.php permissions": "0444 (read-only) inside a 0555 sites/default directory; prevents Drupal or compromised modules from overwriting settings.php",
+    "twig.config debug (services.yml)": "must be false in production; debug: true disables Twig caching and leaks template paths in HTML comments"
+  },
+  "common_issues": [
+    "settings.php left writable (0644, 0664, or 0777) or sites/default left 0755/0777 \u2014 security risk and triggers Drupal Status Report warning",
+    "trying to edit settings.php in File Manager or nano without temporarily chmodding sites/default (755) and settings.php (644) first \u2014 save fails with Permission Denied",
+    "$settings['trusted_host_patterns'] missing or commented out \u2014 site is vulnerable to HTTP Host header poisoning and fails Drupal security status checks",
+    "$settings['file_private_path'] placed inside web/sites/default/files or unset \u2014 private documents can be accessed directly over HTTP",
+    "$config['system.logging']['error_level'] set to 'verbose' or 'all' on production \u2014 exposes file paths, SQL queries, and stack traces to anonymous users",
+    "web/sites/default/files missing .htaccess or Nginx location block denying .php execution \u2014 uploaded files could execute PHP",
+    "Drush or Composer run as root instead of the site owner \u2014 creates root-owned files in vendor/ or sites/default/files that PHP-FPM (www-data) cannot write to",
+    "document root pointed to /opt/drupal instead of /opt/drupal/web \u2014 exposes composer.json, vendor/, and private/ over HTTP"
+  ],
+  "checks": [
+    "ls -ld /opt/drupal/web/sites/default /opt/drupal/web/sites/default/settings.php",
+    "stat -c '%a %U:%G %n' /opt/drupal/web/sites/default /opt/drupal/web/sites/default/settings.php",
+    "grep -nE 'trusted_host_patterns|file_private_path|error_level|hash_salt|config_sync_directory' /opt/drupal/web/sites/default/settings.php",
+    "/opt/drupal/vendor/bin/drush --root=/opt/drupal/web status",
+    "/opt/drupal/vendor/bin/drush --root=/opt/drupal/web core:requirements --severity=2"
+  ],
+  "fixes": [
+    {
+      "issue": "need to safely edit locked settings.php",
+      "fix": "temporarily unlock with chmod 755 /opt/drupal/web/sites/default && chmod 644 /opt/drupal/web/sites/default/settings.php, apply the edit, immediately re-lock with chmod 444 /opt/drupal/web/sites/default/settings.php && chmod 555 /opt/drupal/web/sites/default, then run drush cr"
+    },
+    {
+      "issue": "settings.php or sites/default left writable in production",
+      "fix": "run chmod 444 /opt/drupal/web/sites/default/settings.php && chmod 555 /opt/drupal/web/sites/default"
+    },
+    {
+      "issue": "trusted_host_patterns missing",
+      "fix": "unlock settings.php, add $settings['trusted_host_patterns'] = ['^yourdomain\\.com$', '^www\\.yourdomain\\.com$'];, re-lock settings.php (0444/0555), and run drush cr"
+    },
+    {
+      "issue": "file_private_path missing or inside web/",
+      "fix": "create mkdir -p /opt/drupal/private && chown www-data:www-data /opt/drupal/private && chmod 750 /opt/drupal/private, set $settings['file_private_path'] = '/opt/drupal/private'; in settings.php, re-lock settings.php, and run drush cr"
+    },
+    {
+      "issue": "verbose PHP errors shown on production",
+      "fix": "add $config['system.logging']['error_level'] = 'hide'; to settings.php, re-lock settings.php (0444/0555), and run drush cr"
+    },
+    {
+      "issue": "broken upload permissions in sites/default/files",
+      "fix": "run chown -R www-data:www-data /opt/drupal/web/sites/default/files && find /opt/drupal/web/sites/default/files -type d -exec chmod 775 {} + && find /opt/drupal/web/sites/default/files -type f -exec chmod 664 {} +"
+    }
+  ],
+  "do_not_flag": [
+    "settings.php permissions 0444 and sites/default permissions 0555 \u2014 this is Drupal's intended hardened production state",
+    "vendor/, composer.json, private/, and config/sync located one level above web/ \u2014 expected secure Composer layout",
+    "drush binary located at /opt/drupal/vendor/bin/drush instead of /usr/local/bin/drush \u2014 standard site-local Drush 12/13 installation"
+  ],
+  "related": [
+    "app-drupal",
+    "nginx-site",
+    "apache-site",
+    "php-fpm-pool",
+    "app-mysql",
+    "app-redis",
+    "site-layout",
+    "file-manager",
+    "drupal_composer_drush"
+  ]
+}

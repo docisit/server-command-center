@@ -1,0 +1,60 @@
+{
+  "stem": "extensions_hub_guide",
+  "title": "Modular Extensions Hub, Scanners & Cloudflare DNS Guide",
+  "summary": "Recommend, install, and interpret optional SCC extensions (WireGuard, Tailscale, Chrooted SFTP, ClamAV, Lynis, Trivy, rkhunter, Git Server, K3s, Redis, Node.js, PM2, FFmpeg, Python, Composer) and audit Cloudflare DNS records.",
+  "ui_path": "Top Navigation Bar -> Extensions -> Modular Extensions Hub",
+  "tags": [
+    "extension",
+    "extensions",
+    "hub",
+    "clamav",
+    "lynis",
+    "trivy",
+    "rkhunter",
+    "sftp",
+    "chroot",
+    "git",
+    "tailscale",
+    "wireguard",
+    "ffmpeg",
+    "cloudflare",
+    "dns",
+    "scanner",
+    "malware",
+    "cve",
+    "vulnerability",
+    "ram"
+  ],
+  "uses_tools": [
+    "memory.get_knowledge",
+    "memory.active_facts"
+  ],
+  "do_not_flag": [
+    "optional extensions not installed \u2014 SCC keeps servers lean by default unless the user needs that capability",
+    "ClamAV consuming ~800MB-1.2GB RAM when clamd is active \u2014 normal signature database footprint; warn before installing on 1GB RAM VPS nodes",
+    "Cloudflare orange-cloud Proxy enabled on web A/AAAA/CNAME records \u2014 normal; only flag Proxied if enabled on MX/mail hostnames"
+  ],
+  "steps": [
+    "1. Check the scanned extension list and server RAM before recommending heavy daemons (ClamAV daemon needs ~1 GB free RAM; Lynis, Trivy, and rkhunter are on-demand CLI scanners with 0 idle RAM).",
+    "2. For VPN and private fleet access, recommend WireGuard (app-wireguard) or Tailscale (app-tailscale) so database and admin ports stay off the public internet.",
+    "3. For external developers or file uploaders, recommend Chrooted SFTP (app-sftp-chroot) or Bare Git Server (app-git-server) instead of granting full SSH shell access.",
+    "4. When diagnosing ClamAV, Lynis, Trivy, or rkhunter scan output, prioritize high/critical CVEs, infected files, and actionable hardening warnings first.",
+    "5. When auditing Cloudflare DNS records, verify MX points to an unproxied (DNS Only / grey cloud) hostname and check SPF, DKIM, and DMARC TXT alignment."
+  ],
+  "verify": [
+    "systemctl status clamav-freshclam lynis tailscaled --no-pager 2>/dev/null || true",
+    "sshd -T | grep -E 'forcecommand|chrootdirectory' || true"
+  ],
+  "related": [
+    "extensions",
+    "app-clamav",
+    "app-lynis",
+    "app-trivy",
+    "app-rkhunter",
+    "app-sftp-chroot",
+    "app-git-server",
+    "app-tailscale",
+    "app-wireguard",
+    "app-ffmpeg"
+  ]
+}

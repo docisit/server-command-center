@@ -1,0 +1,25 @@
+{
+  "name": "app-lynis",
+  "kind": "app",
+  "what": "Lynis host-based security auditing and hardening compliance tool that inspects kernel parameters, SSH, file permissions, packages, and services to produce a hardening index score.",
+  "detect": [
+    "command -v lynis",
+    "test -d /etc/lynis"
+  ],
+  "install": [
+    "apt-get update && apt-get install -y lynis"
+  ],
+  "verify": [
+    "lynis --version",
+    "lynis show profiles"
+  ],
+  "rollback": [
+    "apt-get purge -y lynis"
+  ],
+  "config_files": [
+    "/etc/lynis/default.prf",
+    "/var/log/lynis.log",
+    "/var/log/lynis-report.dat"
+  ],
+  "related": ["audit", "extensions", "sshd-config", "ufw-rules", "firewalld-rules"]
+}

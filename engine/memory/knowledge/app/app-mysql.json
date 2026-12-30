@@ -1,0 +1,36 @@
+{
+  "name": "app-mysql",
+  "kind": "app",
+  "what": "MariaDB / MySQL relational database server used by Drupal, WordPress, and PHP/legacy apps. On Ubuntu 24.04 and CentOS/RHEL, MariaDB is the standard drop-in replacement and still uses the mysql CLI, /etc/mysql/ paths, and mysql.sock.",
+  "detect": [
+    "command -v mariadb || command -v mysql",
+    "systemctl is-active mariadb || systemctl is-active mysql",
+    "test -d /etc/mysql"
+  ],
+  "install": [
+    "apt-get update && apt-get install -y mariadb-server mariadb-client",
+    "systemctl enable --now mariadb"
+  ],
+  "verify": [
+    "mariadb --version || mysql --version",
+    "systemctl status mariadb --no-pager || systemctl status mysql --no-pager",
+    "ss -ltnp | grep :3306"
+  ],
+  "rollback": [
+    "systemctl stop mariadb || systemctl stop mysql",
+    "apt-get purge -y mariadb-server mariadb-client"
+  ],
+  "config_files": [
+    "/etc/mysql/mariadb.conf.d/50-server.cnf",
+    "/etc/mysql/mysql.conf.d/mysqld.cnf",
+    "/etc/mysql/my.cnf"
+  ],
+  "related": [
+    "mysql-config",
+    "app-drupal",
+    "drupal_composer_drush",
+    "backup",
+    "migrator",
+    "databases"
+  ]
+}

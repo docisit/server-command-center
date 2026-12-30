@@ -1,0 +1,52 @@
+{
+  "stem": "server_health_and_services",
+  "title": "Live Server Health, Key Services & Workstation Self-Health Diagnostics",
+  "summary": "Interpret live server health telemetry (CPU load, RAM/swap, disk usage, listening sockets, key systemd units, SSL expiry) and local SCC workstation Self-Health posture.",
+  "ui_path": "Top Navigation Bar -> Health / Audit -> Server & SCC Self-Health",
+  "tags": [
+    "health",
+    "self-health",
+    "services",
+    "telemetry",
+    "cpu",
+    "load",
+    "memory",
+    "ram",
+    "disk",
+    "sockets",
+    "ports",
+    "systemd",
+    "uptime",
+    "score",
+    "connections"
+  ],
+  "uses_tools": [
+    "memory.active_facts",
+    "memory.get_knowledge"
+  ],
+  "do_not_flag": [
+    "services bound to 127.0.0.1 or ::1 (PostgreSQL 5432, MariaDB 3306, Redis 6379, OpenDKIM 8891, Node/PM2 3000) \u2014 healthy local-only architecture",
+    "local SCC JSON files locked at 0600 inside a 0700 app data directory \u2014 expected workstation hardening"
+  ],
+  "steps": [
+    "1. Compare 1m/5m/15m CPU load average against vCPU core count (sustained load above 1.0x core count indicates CPU or I/O contention).",
+    "2. Check RAM and swap utilization; if memory exceeds 85% or swap is actively thrashing, inspect heavy workers (PHP-FPM max_children, Node/PM2 instances, PostgreSQL work_mem, or ClamAV).",
+    "3. Check root disk usage (/); alert if usage exceeds 80% and inspect /var/log, /var/lib/docker, /tmp/scc-file-backups, or old backup archives.",
+    "4. Inspect listening sockets (ss -tulnp) to verify only intended public ports (22, 80, 443, and mail/VPN ports if enabled) are bound to 0.0.0.0/::.",
+    "5. Check core systemd service health (nginx/apache2, php-fpm, postgresql/mariadb, redis-server, postfix/dovecot/opendkim, fail2ban) and restart or inspect journalctl for any failed unit."
+  ],
+  "verify": [
+    "systemctl --failed --no-pager",
+    "df -h / && free -h",
+    "ss -tulnp"
+  ],
+  "related": [
+    "audit",
+    "ai-copilot",
+    "fleet",
+    "nginx",
+    "postgres",
+    "mysql-config",
+    "sshd-config"
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "name": "domain-env-variables",
+  "kind": "concepts",
+  "what": "Per-domain environment variable management (.env files and PM2/systemd runtime variables) kept isolated outside the public web root.",
+  "where": "Domains Panel -> Domain Manage -> Environment Variables",
+  "ui_path": "Top Navigation Bar -> Domains -> Manage Domain -> Environment Variables",
+  "key_ideas": [
+    "Stores database credentials, API keys, and runtime secrets in .env or .env.production one level above public_html or web/ so Nginx never serves them over HTTP",
+    "Dynamically discovers .env files and PM2 ecosystem.config.js environments across /opt/<app> and /var/www/<domain>",
+    "Automatically restarts or reloads the linked PM2 process or PHP-FPM pool after saving updated variables",
+    "Backs up .env files inside per-subdomain backup archives while excluding secrets from public logs"
+  ],
+  "common_questions": [
+    {
+      "q": "where are my domain's .env variables stored on disk?",
+      "a": "They live in the site's private root folder (such as /opt/<app>/.env or /var/www/<domain>/.env), strictly outside public_html or web/."
+    },
+    {
+      "q": "do I need to restart my Node.js or Next.js app after changing a .env variable?",
+      "a": "Yes. PM2 and Node.js read environment variables at startup, so reload or restart the PM2 process after saving changes."
+    }
+  ],
+  "related": [
+    "domain-name",
+    "sub-domain",
+    "domains-panel",
+    "site-layout",
+    "app-nextjs",
+    "file-manager"
+  ],
+  "related_tools": [
+    "memory.resolve_path",
+    "memory.get_knowledge"
+  ]
+}

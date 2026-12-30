@@ -1,0 +1,14 @@
+{
+  "id": "email_dovecot_ptr_smarthost",
+  "title": "Mail Server, Virtual Dovecot Auth, Bare-Metal PTR & SMTP Relay",
+  "tags": ["mail", "email", "dovecot", "postfix", "passdb", "ptr", "rdns", "dkim", "spf", "dmarc", "smarthost", "smtp", "imap"],
+  "ui_path": "Mail Tab -> MailServerPanel | VirtualMailManager | DnsMailDiagnosticsPanel | SmarthostRelayCard",
+  "uses_tools": ["diagnostics.dovecot_auth_repair", "diagnostics.dns_mail", "diagnostics.smarthost_plan"],
+  "do_not_flag": ["Dovecot driver=pam", "port 25 closed outbound when smarthost is active"],
+  "steps": [
+    "Virtual mailboxes use passwd-file at /etc/dovecot/users (NEVER PAM). On 'No passdbs specified', emit diagnostics.dovecot_auth_repair.",
+    "For bare-metal PTR/FCrDNS checks, emit diagnostics.dns_mail.",
+    "For outbound SMTP relay, emit diagnostics.smarthost_plan."
+  ],
+  "verify": ["doveconf -n | grep passdb", "systemctl is-active dovecot postfix"]
+}

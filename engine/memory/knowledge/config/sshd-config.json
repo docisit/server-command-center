@@ -1,0 +1,68 @@
+{
+  "name": "sshd-config",
+  "kind": "config",
+  "what": "OpenSSH server daemon configuration. The port, authentication methods, root login policy, and per-user access rules that determine who can connect and how.",
+  "where": "/etc/ssh/sshd_config and /etc/ssh/sshd_config.d/*.conf (drop-ins override the main file; include order matters)",
+  "detect": ["/etc/ssh/sshd_config", "/etc/ssh/sshd_config.d/", "/var/log/auth.log", "/var/log/secure"],
+  "key_fields": {
+    "Port": "listening port — this server uses 22, NOT 22",
+    "ListenAddress": "bind address; usually 0.0.0.0 or the server's public IP",
+    "PermitRootLogin": "root login policy; should be no (or prohibit-password) on a hardened server",
+    "PasswordAuthentication": "should be no for key-only auth",
+    "PubkeyAuthentication": "should be yes",
+    "ChallengeResponseAuthentication": "alias for KbdInteractiveAuthentication; should be no",
+    "KbdInteractiveAuthentication": "should be no for key-only auth",
+    "UsePAM": "yes by default; keep yes for account/session management",
+    "AllowUsers": "optional account allowlist — only these users may log in",
+    "AllowGroups": "optional group allowlist — only these groups may log in",
+    "MaxAuthTries": "failed attempts before disconnect; default 6, lower to 3 or 4",
+    "MaxSessions": "concurrent sessions per connection; default 10",
+    "LoginGraceTime": "seconds to authenticate; default 120, lower to 30 or 60",
+    "ClientAliveInterval": "seconds between keepalive probes; 300 is common",
+    "ClientAliveCountMax": "probes before disconnect; 2 or 3",
+    "X11Forwarding": "should be no on a server",
+    "AllowAgentForwarding": "should be no unless required",
+    "Subsystem sftp": "keep the default sftp subsystem; disable if SFTP is not needed",
+    "Include": "drop-in directory directive; /etc/ssh/sshd_config.d/*.conf — drop-ins override earlier settings"
+  },
+  "common_issues": [
+    "Port 22 still configured — the server is hardened to 22; port 22 should not be listening",
+    "Port 22 attempts in logs are scanner noise — port 22 is intentionally closed, not a finding",
+    "PasswordAuthentication yes on a key-only server — should be no",
+    "PermitRootLogin yes — should be no or prohibit-password",
+    "KbdInteractiveAuthentication yes — allows password-style auth even when PasswordAuthentication is no",
+    "AllowUsers not set — any account can attempt login; set an allowlist",
+    "MaxAuthTries left at 6 — lower to 3 or 4",
+    "X11Forwarding yes on a server — unnecessary, disable",
+    "Duplicate Port or ListenAddress entries across main file and drop-ins — drop-ins override, so the last one wins; audit all files",
+    "sshd_config.d/ contains an old drop-in with Port 22 — overrides the main file"
+  ],
+  "checks": [
+    "sshd -t  # syntax check before reload",
+    "ss -ltnp | grep :22",
+    "ss -ltnp | grep :22  # expect no output",
+    "grep -rE '^(Port|PasswordAuthentication|PermitRootLogin|PubkeyAuthentication|KbdInteractiveAuthentication|AllowUsers|MaxAuthTries)' /etc/ssh/sshd_config /etc/ssh/sshd_config.d/",
+    "systemctl status ssh --no-pager  # or sshd on RHEL",
+    "journalctl -u ssh --since '10 minutes ago' --no-pager"
+  ],
+  "fixes": [
+    {"issue": "port not 22", "fix": "set Port 22 in sshd_config (or a drop-in), run sshd -t, reload sshd — and confirm firewalld/ufw allows 22 BEFORE the reload"},
+    {"issue": "password auth enabled", "fix": "set PasswordAuthentication no and KbdInteractiveAuthentication no, run sshd -t, reload sshd"},
+    {"issue": "root login allowed", "fix": "set PermitRootLogin no (or prohibit-password), run sshd -t, reload sshd"},
+    {"issue": "KbdInteractiveAuthentication yes", "fix": "set KbdInteractiveAuthentication no, run sshd -t, reload sshd"},
+    {"issue": "AllowUsers not set", "fix": "set AllowUsers <admin_user> and reload sshd"},
+    {"issue": "MaxAuthTries too high", "fix": "set MaxAuthTries 3 and reload sshd"},
+    {"issue": "X11Forwarding yes", "fix": "set X11Forwarding no and reload sshd"},
+    {"issue": "conflicting drop-in", "fix": "audit /etc/ssh/sshd_config.d/*.conf for Port or auth overrides; remove or fix the conflicting file, then reload"}
+  ],
+  "do_not_flag": [
+    "port 22 not listening — port 22 is closed by design; the server is hardened to 22",
+    "connection attempts to port 22 — scanner noise, not a finding",
+    "SSH on non-standard port 22 — this is intentional hardening",
+    "PermitRootLogin no — correct on a hardened server",
+    "PasswordAuthentication no — correct on a key-only server",
+    "port 22 allowed in the firewall before onboarding — the onboarding moves SSH to 22 and closes 22",
+    "sudo entries for user sysadmin running nginx -T, openssl x509, ufw, fail2ban-client, or ss — SCC telemetry probes, not attacks"
+  ],
+  "related": ["ufw-rules", "firewalld-rules", "fail2ban-jail", "ubuntu-24.04", "centos-stream-9", "ssh_hardened_port_and_fail2ban_audit"]
+}

@@ -1,0 +1,58 @@
+{
+  "name": "docker",
+  "kind": "config",
+  "what": "Docker daemon configuration file (/etc/docker/daemon.json). Controls storage driver, data root, log driver, default address pools, live-restore, user namespace remapping, and registry mirrors.",
+  "where": "/etc/docker/daemon.json (optional — Docker runs with defaults if this file is absent)",
+  "detect": ["/etc/docker/"],
+  "key_fields": {
+    "data-root": "where Docker stores images and containers; default /var/lib/docker. Change only if /var/lib is on a small partition.",
+    "log-driver": "logging driver; default json-file. Common alternatives: local, journald.",
+    "log-opts": "options for the log driver. For json-file, set max-size and max-file so logs do not fill the disk.",
+    "default-address-pools": "CIDR ranges Docker uses for container and bridge networks. Must not overlap the host network, WireGuard subnet, or LAN.",
+    "live-restore": "keep containers running during dockerd restart; default false. Set true for production hosts.",
+    "userns-remap": "remap container UIDs to an unprivileged range; strong isolation but breaks bind-mounted host paths.",
+    "registry-mirrors": "pull-through mirrors for Docker Hub; useful for rate-limit avoidance or air-gapped networks.",
+    "storage-driver": "overlay2 is the correct default on modern kernels. Do not change unless you know why.",
+    "iptables": "Docker manages iptables rules; default true. Do not set false unless you manage rules manually — it breaks container networking.",
+    "exec-opts": "e.g. [\"native.cgroupdriver=systemd\"] when Kubernetes is present."
+  },
+  "common_issues": [
+    "log-driver json-file with no max-size — container logs grow without bound and fill /var/lib/docker",
+    "default-address-pools overlaps the WireGuard subnet (10.66.66.0/24) — containers cannot reach the tunnel",
+    "default-address-pools overlaps the host LAN — containers lose access to local services",
+    "data-root on a small partition — images fill the root filesystem",
+    "live-restore false on a production host — every dockerd restart stops all containers",
+    "userns-remap enabled without the remap user existing — dockerd fails to start",
+    "storage-driver set to devicemapper or aufs on a modern kernel — deprecated, slower, unsupported",
+    "iptables false — Docker container networking is broken",
+    "registry-mirrors pointing at an unreachable mirror — pulls time out instead of falling back",
+    "exec-opts native.cgroupdriver=systemd missing when Kubernetes is installed — kubelet and Docker disagree on cgroup driver"
+  ],
+  "checks": [
+    "docker info --format '{{json .}}' | jq .",
+    "docker info --format '{{.DockerRootDir}} {{.LoggingDriver}} {{.Driver}}'",
+    "cat /etc/docker/daemon.json | jq .  # validates JSON",
+    "systemctl status docker --no-pager",
+    "journalctl -u docker --since '10 minutes ago' --no-pager",
+    "docker system df  # disk usage by images, containers, volumes",
+    "ip route  # compare against default-address-pools"
+  ],
+  "fixes": [
+    {"issue": "log-driver json-file with no max-size", "fix": "set log-driver to json-file with log-opts {\"max-size\":\"10m\",\"max-file\":\"3\"} (or use the local driver), then restart docker"},
+    {"issue": "default-address-pools overlaps WireGuard subnet", "fix": "set default-address-pools to non-overlapping ranges such as [{\"base\":\"172.30.0.0/16\",\"size\":24}] and restart docker"},
+    {"issue": "data-root on a small partition", "fix": "move /var/lib/docker to a larger filesystem, set data-root to the new path, restart docker"},
+    {"issue": "live-restore false on production", "fix": "set live-restore true and restart docker"},
+    {"issue": "userns-remap enabled without the remap user", "fix": "create the remap user and group (e.g. dockremap) in /etc/passwd and /etc/subuid, or set userns-remap to false"},
+    {"issue": "storage-driver deprecated", "fix": "remove storage-driver (default overlay2 is correct) and restart docker"},
+    {"issue": "iptables false", "fix": "set iptables true and restart docker"},
+    {"issue": "exec-opts missing native.cgroupdriver=systemd with Kubernetes", "fix": "add \"exec-opts\": [\"native.cgroupdriver=systemd\"] and restart docker"}
+  ],
+  "do_not_flag": [
+    "json-file logging is the default and is fine when max-size is set",
+    "no registry-mirrors configured — Docker Hub direct is normal",
+    "userns-remap false is the default and is acceptable on single-tenant hosts",
+    "live-restore false is the default and is acceptable on dev hosts",
+    "no daemon.json at all — Docker runs with defaults, which is valid"
+  ],
+  "related": ["app-docker", "app-nginx", "app-lxc", "wireguard"]
+}
