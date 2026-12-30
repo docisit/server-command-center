@@ -154,6 +154,7 @@
       "../engine/rag/__init__.py",
       "../engine/rag/retriever.py",
       "../engine/seeds/plesk_host.sql"
-    ]
+    ],
+    "license": "AGPL-3.0-or-later"
   }
 }
