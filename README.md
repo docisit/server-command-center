@@ -3,32 +3,24 @@
   <h1>Server Command Center (SCC)</h1>
   <p><strong>A standalone, local-first desktop command center for managing Ubuntu Server, CentOS, and Linux infrastructure—with zero server-side agents. Please scroll down for HELP on FIRT TIME RUN INSTRUCTION</strong></p>
 
-  <!-- Release & Build Badges -->
+  ### 1. Direct Downloads (v0.1.1 — Compiled via GitHub Actions)
+
+Click your operating system below to download the installer directly (or view all assets & SHA-256 checksums on the **[v0.1.1 Release Page](https://github.com/docisit/server-command-center/releases/tag/v0.1.1)**):
+
+| Operating System | Architecture | Direct Download | Install Command / Notes |
+| :--- | :--- | :--- | :--- |
+| **Ubuntu / Debian** | `x86_64` | **[Server.Command.Center_0.1.1_amd64.deb](https://github.com/docisit/server-command-center/releases/download/v0.1.1/Server.Command.Center_0.1.1_amd64.deb)** (14.1 MB) | `sudo apt install ./Server.Command.Center_0.1.1_amd64.deb` |
+| **CentOS / RHEL / Fedora** | `x86_64` | **[Server.Command.Center-0.1.1-1.x86_64.rpm](https://github.com/docisit/server-command-center/releases/download/v0.1.1/Server.Command.Center-0.1.1-1.x86_64.rpm)** (14.2 MB) | `sudo dnf install ./Server.Command.Center-0.1.1-1.x86_64.rpm` |
+| **Linux (Portable)** | `x86_64` | **[Server.Command.Center_0.1.1_amd64.AppImage](https://github.com/docisit/server-command-center/releases/download/v0.1.1/Server.Command.Center_0.1.1_amd64.AppImage)** (88.3 MB) | `chmod +x Server.Command.Center_0.1.1_amd64.AppImage` |
+| **Windows (10 / 11)** | `x64` | **[Server.Command.Center_0.1.1_x64-setup.exe](https://github.com/docisit/server-command-center/releases/download/v0.1.1/Server.Command.Center_0.1.1_x64-setup.exe)** (11.4 MB) • **[.msi](https://github.com)** | Double-click installer (`More info -> Run anyway` if SmartScreen prompts) |
+| **macOS (Apple Silicon & Intel)** | `Universal` | **[Server.Command.Center_0.1.1_universal.dmg](https://github.com/docisit/server-command-center/releases/download/v0.1.1/Server.Command.Center_0.1.1_universal.dmg)** (26.6 MB) | Open `.dmg` & drag to Applications (Right-click -> `Open` on first launch) |
+
+  <!-- License -->
   <p>
-    <a https://github.com/docisit/server-command-center/releases">
-      <img src="https://shields.io" alt="Latest Release" />
-    </a>
-    <a href="https://github.com/docisit/server-command-center">
-      <img src="https://shields.io" alt="Build Status" />
-    </a>
     <a href="https://github.com/docisit/server-command-center/blob/main/LICENSE">
       <img src="https://shields.io" alt="License" />
     </a>
   </p>
-
-  <!-- Direct Download Buttons -->
-  <p>
-    <a href="https://github.com/docisit/server-command-center/archive/refs/tags/v0.1.0.tar.gz">
-      <img src="https://shields.io" alt="Download for Linux" />
-    </a>
-    <a href="https://github.com/docisit/server-command-center/archive/refs/tags/v0.1.0.zip">
-      <img src="https://shields.io" alt="Download for Windows" />
-    </a>
-    <a href="https://github.com/docisit/server-command-center/archive/refs/tags/v0.1.0.tar.gz">
-      <img src="https://shields.io" alt="Download for macOS" />
-    </a>
-  </p>
-</div>
 
 ---
 
