@@ -1,7 +1,7 @@
 <div align="center">
   <img src="public/scc.png" alt="Server Command Center Banner" width="720" />
   <h1>Server Command Center (SCC)</h1>
-  <p><strong>A standalone, local-first desktop command center for managing Ubuntu Server, CentOS, and Linux infrastructure—with zero server-side agents.</strong></p>
+  <p><strong>A standalone, local-first desktop command center for managing Ubuntu Server, CentOS, and Linux infrastructure—with zero server-side agents. Please scroll down for HELP on FIRT TIME RUN INSTRUCTION</strong></p>
 
   <!-- Release & Build Badges -->
   <p>
@@ -92,26 +92,32 @@ Grab the latest release compiled directly via GitHub Actions from the **[Release
   ```bash
   sudo apt install ./"Server Command Center_0.1.0_amd64.deb"
 
-## HELP ###
+## HELP - IMPORTANT FIRST RUN INSTRUCTIONS ###
 
 • CentOS / RHEL / Fedora: .rpm or .AppImage
 • Windows (10 / 11): .msi or .exe
 • macOS (Apple Silicon & Intel): .dmg
-First-Launch Security Prompt Note: All installers are compiled directly from public source in GitHub Actions. Because v0.1.x binaries are not yet commercially code-signed, Windows SmartScreen or macOS Gatekeeper may display an "Unknown Publisher" prompt on first launch.
+First-Launch Security Prompt Note: All installers are compiled directly from public source in GitHub Actions. Because v0.1.x binaries are not yet commercially code-signed, Windows SmartScreen or macOS Gatekeeper may display an "Unknown Publisher" prompt on first launch. 2. will be baked into my next update.  
 
-2. First-Time Server Connection (Zero-Password Key Onboarding)
+### 2. First-Time Server Connection (Key + Sudoers Onboarding)
+Server Command Center uses **Ed25519 SSH key authentication** stored in your local OS Keychain—never transmitting passwords to your server.
 
-Server Command Center uses Ed25519 SSH key authentication stored in your local OS Keychain—never transmitting passwords to your server.
-1. Open Server Command Center, generate (or import) an Ed25519 SSH key in your local Keychain Vault, and click Copy Public Key.
-2. Log into your Ubuntu or CentOS server once (via your VPS web console or existing terminal) and authorize the key:bash
+1. Open **Server Command Center**, generate (or import) an **Ed25519 SSH key** in your local Keychain Vault, and click **Copy Public Key**.
+2. Log into your Ubuntu or CentOS server once (via your VPS web console or existing terminal) to authorize your key and enable non-interactive `sudo` for live telemetry and approved **Plan -> Diff -> Approve** actions:
+   ```bash
+   mkdir -p ~/.ssh && chmod 700 ~/.ssh
+   echo "PASTE_YOUR_PUBLIC_KEY_HERE" >> ~/.ssh/authorized_keys
+   chmod 600 ~/.ssh/authorized_keys
+
+3. Log into your Ubuntu or CentOS server once (via your VPS web console or existing terminal) and authorize the key:bash
 mkdir -p ~/.ssh && chmod 700 ~/.ssh
 echo "PASTE_YOUR_PUBLIC_KEY_HERE" >> ~/.ssh/authorized_keys
 chmod 600 ~/.ssh/authorized_keys
 Use code with caution.
-3. Enter your server's IP, SSH username, and port in Server Command Center and click Connect (approve the Strict TOFU host fingerprint prompt on first connect).
 
-Setting Up the AI Co-Pilot (Local Ollama & Hybrid Cloud)
+4. Enter your server's IP, SSH username, and port in Server Command Center and click Connect (approve the Strict TOFU host fingerprint prompt on first connect).
 
+### Setting Up the AI Co-Pilot (Local Ollama & Hybrid Cloud)
 
 1. Install Ollama (Local Workstation or LAN GPU Server)
 
@@ -165,7 +171,7 @@ playbooks/
 	Multi-step diagnostic & setup runbooks (tags, steps, do_not_flag)	<playbook_id>.json
 
 
-How to Contribute a Knowledge Card
+## How to Contribute a Knowledge Card
 
 1. Add or update your .json card in the appropriate folder under engine/memory/knowledge/.
 2. Register the entry in engine/memory/knowledge/index.json.
@@ -180,5 +186,8 @@ Licensed under the GNU Affero General Public License v3.0 or later (AGPL-3.0-or-
 
 ---
 
-### One quick space-in-filename tip
-Notice in `public/screenshots/` you have `'import domain-subdomains.png'` with a space in the filename—avoid using spaces in markdown image paths (or rename it to `import-domain-subdomains.png` if you link it later) so GitHub's markdown renderer never breaks the image link.
+## NOTE FOR DEVELOPER  ##
+Updates and Upgrades are coming.  Your feedback will help imporve Server Command Center.  I welcome anyone who wants to help improve our code base. This is a tool to help any System Admin, from Novice to Advanced, and my goal is to provide all the tools and features one needs to maintain their Servers.  Thank you in advanced for any tips, suggestions, or comments for improvement.  I use this myself.   I am adding Livekit, WebRTC , CoTurn, and better help for Wordpress and Drupal users. Plus updating the layout.  
+
+#itisandiamit #docdidit #servercommandcenter #ubuntu #systemadmin #linux #server #baremetal #scc #admintools #github #webhosting #controlpanel #webtools 
+   
