@@ -256,7 +256,7 @@ export default function CommandCenterPage() {
     
   ]);
 
-  const terminalEndRef = useRef<HTMLDivElement | null>(null);
+  const logContainerRef = useRef<HTMLDivElement | null>(null);
   const activeProfile =
     profiles.find((p) => p.id === selectedId) || profiles[0] || null;
   const [selectedDomainSite, setSelectedDomainSite] = useState<DomainSite | null>(null);
@@ -313,7 +313,7 @@ export default function CommandCenterPage() {
   }, []);
 
   useEffect(() => {
-    terminalEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (logContainerRef.current) { logContainerRef.current.scrollTop = logContainerRef.current.scrollHeight; }
   }, [logs]);
 
   const handleCreateProfile = async (e: React.FormEvent) => {
@@ -1305,7 +1305,7 @@ export default function CommandCenterPage() {
               </button>
             </div>
 
-            <div className="p-4 font-mono text-xs space-y-1.5 overflow-y-auto flex-1 max-h-[300px]">
+            <div ref={logContainerRef} className="p-4 font-mono text-xs space-y-1.5 overflow-y-auto flex-1 max-h-[300px]">
               {logs.map((entry, index) => (
                 <div key={index} className="flex items-start gap-3 leading-relaxed">
                   <span className="text-slate-600 shrink-0">
@@ -1323,8 +1323,7 @@ export default function CommandCenterPage() {
                   </span>
                 </div>
               ))}
-              <div ref={terminalEndRef} />
-            </div>
+                          </div>
           </div>
         </section>
       </main>

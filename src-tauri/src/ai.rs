@@ -892,7 +892,11 @@ async fn run_double_chain(
 
     let is_config_audit = req.user_prompt.contains("ecosystem.config.js")
         || req.user_prompt.contains("Audit this PM2")
-        || req.user_prompt.contains("=== KNOWLEDGE FOR THIS FILE");
+        || req.user_prompt.contains("=== KNOWLEDGE FOR THIS FILE")
+        || req.user_prompt.contains("Review scheduled backups")
+        || scrubbed_context
+            .map(|c| c.contains("\"discoveredDomains\"") || c.contains("\"report\""))
+            .unwrap_or(false);
     let raw_ctx_section = if is_config_audit {
         scrubbed_context
             .map(|c| format!("\n\n=== ATTACHED CONFIG / CONTEXT ===\n{}\n=== END ATTACHED CONFIG ===", c))

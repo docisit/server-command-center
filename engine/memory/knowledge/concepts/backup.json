@@ -31,5 +31,13 @@
   "related_tools": [
     "memory.get_knowledge",
     "memory.resolve_path"
+  ],
+  "tags": [
+    "backup",
+    "backups",
+    "cron",
+    "rclone",
+    "retention",
+    "snapshot"
   ]
 }

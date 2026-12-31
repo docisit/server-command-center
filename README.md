@@ -8,21 +8,21 @@
       <img src="https://shields.io" alt="License: AGPL-3.0-or-later" />
     </a>
     <a href="https://github.com">
-      <img src="https://shields.io" alt="Release v0.1.4" />
+      <img src="https://shields.io" alt="Release v0.1.5" />
     </a>
   </p>
 </div>
 
-### 1. Direct Downloads (`v0.1.4` — Compiled via GitHub Actions)
+### 1. Direct Downloads (`v0.1.5` — Compiled via GitHub Actions)
 
-Click your operating system below to download the installer directly (or view all assets & SHA-256 checksums on the **[v0.1.4 Release Page](https://github.com/docisit/server-command-center/releases/tag/v0.1.4)**):
+Click your operating system below to download the installer directly (or view all assets & SHA-256 checksums on the **[v0.1.5 Release Page](https://github.com/docisit/server-command-center/releases/tag/v0.1.5)**):
 
 | Operating System | Architecture | Direct Download | Install Command / Notes |
 | :--- | :--- | :--- | :--- |
-| **Ubuntu / Debian** | `x86_64` | **[Server.Command.Center_0.1.4_amd64.deb](https://github.com/docisit/server-command-center/releases/download/v0.1.4/Server.Command.Center_0.1.4_amd64.deb)** (14.1 MB) | `sudo apt install ./Server.Command.Center_0.1.4_amd64.deb` |
-| **CentOS / RHEL / Fedora** | `x86_64` | **[Server.Command.Center-0.1.4-1.x86_64.rpm](https://github.com/docisit/server-command-center/releases/download/v0.1.4/Server.Command.Center-0.1.4-1.x86_64.rpm)** (14.2 MB) | `sudo dnf install ./Server.Command.Center-0.1.4-1.x86_64.rpm` |
-| **Linux (Portable)** | `x86_64` | **[Server.Command.Center_0.1.4_amd64.AppImage](https://github.com/docisit/server-command-center/releases/download/v0.1.4/Server.Command.Center_0.1.4_amd64.AppImage)** (88.3 MB) | `chmod +x Server.Command.Center_0.1.4_amd64.AppImage` |
-| **Windows (10 / 11)** | `x64` | **[Server.Command.Center_0.1.4_x64-setup.exe](https://github.com/docisit/server-command-center/releases/download/v0.1.4/Server.Command.Center_0.1.4_x64-setup.exe)** (11.4 MB) • **[.msi](https://github.com/docisit/server-command-center/releases/download/v0.1.4/Server.Command.Center_0.1.4_x64_en-US.msi)** | Double-click installer (`More info -> Run anyway` if SmartScreen prompts) |
+| **Ubuntu / Debian** | `x86_64` | **[Server.Command.Center_0.1.5_amd64.deb](https://github.com/docisit/server-command-center/releases/download/v0.1.5/Server.Command.Center_0.1.5_amd64.deb)** (14.1 MB) | `sudo apt install ./Server.Command.Center_0.1.5_amd64.deb` |
+| **CentOS / RHEL / Fedora** | `x86_64` | **[Server.Command.Center-0.1.5-1.x86_64.rpm](https://github.com/docisit/server-command-center/releases/download/v0.1.5/Server.Command.Center-0.1.5-1.x86_64.rpm)** (14.2 MB) | `sudo dnf install ./Server.Command.Center-0.1.5-1.x86_64.rpm` |
+| **Linux (Portable)** | `x86_64` | **[Server.Command.Center_0.1.5_amd64.AppImage](https://github.com/docisit/server-command-center/releases/download/v0.1.5/Server.Command.Center_0.1.5_amd64.AppImage)** (88.3 MB) | `chmod +x Server.Command.Center_0.1.5_amd64.AppImage` |
+| **Windows (10 / 11)** | `x64` | **[Server.Command.Center_0.1.5_x64-setup.exe](https://github.com/docisit/server-command-center/releases/download/v0.1.5/Server.Command.Center_0.1.5_x64-setup.exe)** (11.4 MB) • **[.msi](https://github.com/docisit/server-command-center/releases/download/v0.1.5/Server.Command.Center_0.1.5_x64_en-US.msi)** | Double-click installer (`More info -> Run anyway` if SmartScreen prompts) |
 | **macOS (Apple Silicon & Intel)** | `universal` | **[Latest Releases Page](https://github.com/docisit/)** | Open `.dmg` and drag to Applications |
 
 ---
@@ -82,14 +82,14 @@ Most server control panels force you to install heavy daemons, databases, or web
 ## Help — Important First-Run Instructions
 
 ### 1. Download & Install
-Grab the latest release compiled directly via GitHub Actions from the **[Releases Page](https://github.com/docisit/server-command-center/releases/tag/v0.1.4)** (supports Ubuntu `22.04+`, Debian `12+`, CentOS/RHEL/Fedora `8/9+`, Windows `10/11`, and macOS `12+`):
+Grab the latest release compiled directly via GitHub Actions from the **[Releases Page](https://github.com/docisit/server-command-center/releases/tag/v0.1.5)** (supports Ubuntu `22.04+`, Debian `12+`, CentOS/RHEL/Fedora `8/9+`, Windows `10/11`, and macOS `12+`):
 
 * **Ubuntu / Debian:** `.deb` or `.AppImage`
   ```bash
-  sudo apt install ./Server.Command.Center_0.1.4_amd64.deb
+  sudo apt install ./Server.Command.Center_0.1.5_amd64.deb
 Use code with caution.
 • CentOS / RHEL / Fedora: .rpm or .AppImagebash
-sudo dnf install ./Server.Command.Center-0.1.4-1.x86_64.rpm
+sudo dnf install ./Server.Command.Center-0.1.5-1.x86_64.rpm
 Use code with caution.
 • Windows (10 / 11): .msi or .exe
 • macOS (Apple Silicon & Intel): .dmg
