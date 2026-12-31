@@ -15,7 +15,7 @@
 
 ### 1. Direct Downloads (`v0.1.4` — Compiled via GitHub Actions)
 
-Click your operating system below to download the installer directly (or view all assets & SHA-256 checksums on the **[v0.1.4 Release Page](https://github.com)**):
+Click your operating system below to download the installer directly (or view all assets & SHA-256 checksums on the **[v0.1.4 Release Page](https://github.com/docisit/server-command-center/releases/tag/v0.1.4)**):
 
 | Operating System | Architecture | Direct Download | Install Command / Notes |
 | :--- | :--- | :--- | :--- |
