@@ -72,12 +72,41 @@ const ENGINE_ACTION_PROTOCOL: &str = "ENGINE ACTION PROTOCOL (PLAN-DIFF-APPROVE)
 - Keep SMTP passwords and VPN keys only inside the JSON payload, never in prose.\n\
 - NEVER emit a ban_ip or ufw rule with an IP address unless that exact IPv4/IPv6 address appears verbatim in the provided logs or user prompt. Never invent or copy example IPs.";
 
-fn build_system_prompt(facts_json: &str) -> String {
+fn allowed_tool_prefixes(user_prompt: &str) -> Option<&'static [&'static str]> {
+    let q = user_prompt.to_lowercase();
+    if q.contains("audit users") || q.contains("user") && q.contains("quota") || q.contains("sshd") || q.contains("fail2ban") {
+        Some(&["firewall.", "security."])
+    } else if q.contains("postfix") || q.contains("dovecot") || q.contains("smarthost") || q.contains("dkim") || q.contains("webmail") || q.contains("mail") {
+        Some(&["diagnostics.", "firewall."])
+    } else if q.contains("wireguard") || q.contains("vpn") || q.contains("ufw") || q.contains("firewall") {
+        Some(&["network.", "firewall.", "security."])
+    } else if q.contains("migrat") || q.contains("staging") || q.contains("backup") || q.contains("archive") {
+        Some(&["migrator."])
+    } else {
+        None
+    }
+}
+
+fn filter_manifest_for_prompt(raw_manifest: &str, user_prompt: &str) -> String {
+    let Ok(mut val) = serde_json::from_str::<Value>(raw_manifest) else {
+        return raw_manifest.to_string();
+    };
+    if let Some(prefixes) = allowed_tool_prefixes(user_prompt) {
+        if let Some(tools) = val.get_mut("tools").and_then(|t| t.as_array_mut()) {
+            tools.retain(|tool| {
+                tool.get("action")
+                    .and_then(|a| a.as_str())
+                    .map(|name| prefixes.iter().any(|p| name.starts_with(p)))
+                    .unwrap_or(false)
+            });
+        }
+    }
+    serde_json::to_string(&val).unwrap_or_else(|_| raw_manifest.to_string())
+}
+
+fn build_system_prompt(facts_json: &str, user_prompt: &str) -> String {
     let raw_manifest = load_tools_manifest();
-    let compact_manifest = serde_json::from_str::<Value>(&raw_manifest)
-        .ok()
-        .and_then(|v| serde_json::to_string(&v).ok())
-        .unwrap_or(raw_manifest);
+    let compact_manifest = filter_manifest_for_prompt(&raw_manifest, user_prompt);
 
     format!(
         "{base}\n\n\
@@ -967,7 +996,7 @@ pub async fn run_ai_prompt(
         .map_err(|e| format!("HTTP client error: {e}"))?;
 
     let facts_json = fetch_active_facts(req.host_id).await;
-    let system_prompt = build_system_prompt(&facts_json);
+    let system_prompt = build_system_prompt(&facts_json, &req.user_prompt);
 
     // Deterministic log pre-scrubber: strips timestamps/hostnames/daemon PIDs and collapses
     // identical normalized lines into `[xN] ...` before any log context reaches a model.

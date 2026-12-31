@@ -6,7 +6,7 @@
       "action": "security.ssh_harden_plan",
       "description": "Harden SSH atomically: allow the new port in the firewall FIRST, move sshd to the new port, reload sshd, then close the old port. Never propose moving sshd before the firewall allows the new port — that locks the user out.",
       "parameters": {
-        "new_port": "integer (default: 22)",
+        "new_port": "integer (unique unprivileged port 2200-65000)",
         "old_port": "integer (default: 22)",
         "disable_password_auth": "boolean (default: true)",
         "disable_root_login": "boolean (default: true)",

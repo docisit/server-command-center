@@ -176,6 +176,36 @@ def main():
         elif action == "memory.resolve_command":
             result = {"stem": resolve_by_command(payload.get("cmd", ""))}
 
+        elif action == "fixes.lookup":
+            from memory.fixes_vault import lookup_fix
+            result = lookup_fix(
+                action=payload.get("target_action", ""),
+                payload=payload.get("target_payload", {}),
+                host_name=payload.get("host_name"),
+            )
+
+        elif action == "fixes.record_sandbox":
+            from memory.fixes_vault import record_sandbox_attempt
+            result = record_sandbox_attempt(
+                action=payload.get("target_action", ""),
+                payload=payload.get("target_payload", {}),
+                summary=payload.get("summary", ""),
+                passed=bool(payload.get("passed", False)),
+                attempt=int(payload.get("attempt", 1)),
+                failure_reason=payload.get("failure_reason", ""),
+            )
+
+        elif action == "fixes.decide":
+            from memory.fixes_vault import record_operator_decision
+            result = record_operator_decision(
+                action=payload.get("target_action", ""),
+                payload=payload.get("target_payload", {}),
+                summary=payload.get("summary", ""),
+                decision=payload.get("decision", "approve_low"),
+                note=payload.get("note", ""),
+                sandbox_verified=bool(payload.get("sandbox_verified", False)),
+            )
+
         elif action == "memory.active_facts":
             from db import get_conn
             host_key = payload.get("host_id")

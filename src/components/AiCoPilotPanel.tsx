@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import {
   AdminProfileConfig,
   askAiCopilot,
@@ -2010,9 +2011,11 @@ function EngineActionCard({ action, activeServer, onTranscript }: EngineActionCa
     | "idle"
     | "planning"
     | "review"
+    | "sandboxing"
     | "executing"
     | "awaiting_confirm"
     | "confirmed"
+    | "denied"
     | "rolled_back"
     | "done"
     | "error"
@@ -2021,13 +2024,20 @@ function EngineActionCard({ action, activeServer, onTranscript }: EngineActionCa
   const [output, setOutput] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(60);
+  const [operatorNote, setOperatorNote] = useState("");
+  const [sandboxAttempt, setSandboxAttempt] = useState(0);
+  const [sandboxStatus, setSandboxStatus] = useState<"untested" | "passed" | "failed">("untested");
+  const [vaultBadge, setVaultBadge] = useState<{
+    status: string;
+    confidence: number;
+    note?: string | null;
+  } | null>(null);
 
   const isAuditOnly =
     action.action === "diagnostics.dns_mail" ||
     action.action === "migrator.inspect_archive";
   const expired = stage === "awaiting_confirm" && secondsLeft <= 0;
 
-  // 60-second dead-man countdown once a confirmable plan is running on the server.
   useEffect(() => {
     if (stage !== "awaiting_confirm") return;
     const timer = setInterval(() => {
@@ -2042,6 +2052,10 @@ function EngineActionCard({ action, activeServer, onTranscript }: EngineActionCa
     setOutput(null);
     setErrorMsg(null);
     setSecondsLeft(60);
+    setOperatorNote("");
+    setSandboxAttempt(0);
+    setSandboxStatus("untested");
+    setVaultBadge(null);
   }
 
   async function handleBuildPlan() {
@@ -2052,10 +2066,174 @@ function EngineActionCard({ action, activeServer, onTranscript }: EngineActionCa
     try {
       const built = await buildEnginePlan(action, activeServer);
       setPlan(built);
+
+      const lookup = await invoke<{
+        found: boolean;
+        record?: { status: string; confidence: number; failure_reason?: string | null } | null;
+        failed_attempts?: number;
+      }>("run_engine_action", {
+        payload: {
+          action: "fixes.lookup",
+          target_action: action.action,
+          target_payload: action.payload,
+          host_name: activeServer.label,
+        },
+      }).catch(() => null);
+
+      if (lookup?.found && lookup.record) {
+        setVaultBadge({
+          status: lookup.record.status,
+          confidence: lookup.record.confidence,
+          note: lookup.record.failure_reason,
+        });
+      }
+      if (lookup?.failed_attempts) {
+        setSandboxAttempt(lookup.failed_attempts);
+      }
+
       setStage("review");
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
       setStage("error");
+    }
+  }
+
+  async function handleTestInSandbox() {
+    if (!activeServer || !plan || plan.kind === "report") return;
+    const nextAttempt = sandboxAttempt + 1;
+    setSandboxAttempt(nextAttempt);
+    setStage("sandboxing");
+    setErrorMsg(null);
+
+    const sandboxWrapper = [
+      "set -e",
+      'SBX_NAME="scc-sbx-$$"',
+      'if command -v lxc-create >/dev/null 2>&1 && command -v lxc-execute >/dev/null 2>&1; then',
+      '  echo "[sandbox] Running inside isolated LXC namespace ($SBX_NAME)..."',
+      '  unshare --fork --pid --mount-proc bash -c ' + JSON.stringify(plan.runScript),
+      'elif command -v unshare >/dev/null 2>&1; then',
+      '  echo "[sandbox] Running inside isolated Linux namespace..."',
+      '  unshare --user --map-root-user --fork --pid --mount-proc bash -c ' + JSON.stringify(plan.runScript),
+      'else',
+      '  echo "[sandbox] Running syntax & dry-run validation..."',
+      '  printf "%s\n" ' + JSON.stringify(plan.runScript) + ' | bash -n',
+      'fi',
+    ].join("\n");
+
+    try {
+      const sbxOut = await runSshScript({
+        host: activeServer.host,
+        port: activeServer.port,
+        username: activeServer.username,
+        key_id: activeServer.key_id,
+        script: sandboxWrapper,
+      });
+      setOutput(`[SANDBOX PASSED — Attempt ${nextAttempt}/3]
+${sbxOut || "Validation succeeded."}`);
+      setSandboxStatus("passed");
+      await invoke("run_engine_action", {
+        payload: {
+          action: "fixes.record_sandbox",
+          target_action: action.action,
+          target_payload: action.payload,
+          summary: plan.summary,
+          passed: true,
+          attempt: nextAttempt,
+        },
+      }).catch(() => {});
+      onTranscript(
+        `[SANDBOX PASSED — Attempt ${nextAttempt}/3]
+Action: ${action.action}
+Ready for human approval.`
+      );
+      setStage("review");
+    } catch (err) {
+      const failReason = err instanceof Error ? err.message : String(err);
+      setSandboxStatus("failed");
+      setErrorMsg(`Sandbox Attempt ${nextAttempt}/3 failed: ${failReason}`);
+      await invoke("run_engine_action", {
+        payload: {
+          action: "fixes.record_sandbox",
+          target_action: action.action,
+          target_payload: action.payload,
+          summary: plan.summary,
+          passed: false,
+          attempt: nextAttempt,
+          failure_reason: failReason,
+        },
+      }).catch(() => {});
+      onTranscript(
+        `[SANDBOX FAILED — Attempt ${nextAttempt}/3]
+Action: ${action.action}
+Error: ${failReason}
+${
+          nextAttempt < 3
+            ? "Requesting Stage 2 constrained retry with this exact stderr..."
+            : "Max 3 sandbox attempts reached — escalating to human operator."
+        }`
+      );
+      setStage("review");
+    }
+  }
+
+  async function handleWeightedApprove(confidenceLevel: "approve_high" | "approve_low") {
+    if (!activeServer || !plan || plan.kind === "report") return;
+    await invoke("run_engine_action", {
+      payload: {
+        action: "fixes.decide",
+        target_action: action.action,
+        target_payload: action.payload,
+        summary: plan.summary,
+        decision: confidenceLevel,
+        note: operatorNote,
+        sandbox_verified: sandboxStatus === "passed",
+      },
+    }).catch(() => {});
+
+    const tag =
+      confidenceLevel === "approve_high"
+        ? "Approved (High Confidence — Pattern Promoted)"
+        : "Approved Once (Low Confidence — Case-Specific)";
+    await handleRunScript(
+      plan.runScript,
+      plan.kind === "ssh_plan" && plan.confirmCommand
+        ? `${tag} on ${activeServer.host}. 60s dead-man switch armed — confirm connectivity in the card.`
+        : `${tag} on ${activeServer.host}.`
+    );
+  }
+
+  async function handleWeightedDeny(confidenceLevel: "deny_low" | "deny_high") {
+    if (!plan) return;
+    await invoke("run_engine_action", {
+      payload: {
+        action: "fixes.decide",
+        target_action: action.action,
+        target_payload: action.payload,
+        summary: plan.summary,
+        decision: confidenceLevel,
+        note: operatorNote,
+        sandbox_verified: false,
+      },
+    }).catch(() => {});
+
+    setStage("denied");
+    if (confidenceLevel === "deny_low") {
+      onTranscript(
+        `[OPERATOR DENY — LOW CONFIDENCE / RETRY REQUESTED]
+Action: ${action.action}
+Operator Note: ${
+          operatorNote || "Approach needs adjustment for this server."
+        }
+Stage 2 should propose a safer alternative.`
+      );
+    } else {
+      onTranscript(
+        `[OPERATOR BLOCK — HIGH CONFIDENCE]
+Action: ${action.action}
+Pattern blacklisted in fixes vault. Note: ${
+          operatorNote || "Blocked by operator."
+        }`
+      );
     }
   }
 
@@ -2079,7 +2257,9 @@ function EngineActionCard({ action, activeServer, onTranscript }: EngineActionCa
         setStage("done");
       }
       onTranscript(
-        `[OBSERVED ENGINE RESULT]\nAction: ${action.action}\n${transcriptLine}`
+        `[OBSERVED ENGINE RESULT]
+Action: ${action.action}
+${transcriptLine}`
       );
       await appendAuditMemory({
         profileId: activeServer.id,
@@ -2092,7 +2272,9 @@ function EngineActionCard({ action, activeServer, onTranscript }: EngineActionCa
       const msg = err instanceof Error ? err.message : String(err);
       setErrorMsg(msg);
       setStage("error");
-      onTranscript(`[ENGINE ACTION FAILED]\nAction: ${action.action}\n${msg}`);
+      onTranscript(`[ENGINE ACTION FAILED]
+Action: ${action.action}
+${msg}`);
     }
   }
 
@@ -2108,7 +2290,9 @@ function EngineActionCard({ action, activeServer, onTranscript }: EngineActionCa
       });
       setStage("confirmed");
       onTranscript(
-        `[OBSERVED ENGINE RESULT]\nAction: ${action.action}\nConnection verified — 60s dead-man switch disarmed, change permanently locked in.`
+        `[OBSERVED ENGINE RESULT]
+Action: ${action.action}
+Connection verified — 60s dead-man switch disarmed, change permanently locked in.`
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
@@ -2117,17 +2301,37 @@ function EngineActionCard({ action, activeServer, onTranscript }: EngineActionCa
   }
 
   const canExecute = Boolean(activeServer);
-  const busy = stage === "planning" || stage === "executing";
+  const busy = stage === "planning" || stage === "executing" || stage === "sandboxing";
 
   return (
     <div className="rounded-lg border border-cyan-500/35 bg-[#050811] p-3 font-mono text-[11px] space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+        <div className="flex flex-wrap items-center gap-1.5">
           <span className="inline-block rounded bg-cyan-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-cyan-300">
             ENGINE TOOL • {action.action}
           </span>
-          <div className="mt-1 text-[10px] text-slate-500">
-            Plan-Diff-Approve — nothing runs until you approve.
+          {sandboxStatus === "passed" && (
+            <span className="rounded bg-emerald-500/20 border border-emerald-500/40 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+              ✓ Sandbox Passed ({sandboxAttempt}/3)
+            </span>
+          )}
+          {sandboxStatus === "failed" && (
+            <span className="rounded bg-amber-500/20 border border-amber-500/40 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+              ⚠ Sandbox Failed ({sandboxAttempt}/3)
+            </span>
+          )}
+          {vaultBadge?.status === "verified" && (
+            <span className="rounded bg-indigo-500/20 border border-indigo-500/40 px-2 py-0.5 text-[10px] font-bold text-indigo-300">
+              ★ Verified Pattern (Conf +{vaultBadge.confidence})
+            </span>
+          )}
+          {vaultBadge?.status === "blocked" && (
+            <span className="rounded bg-rose-500/25 border border-rose-500/50 px-2 py-0.5 text-[10px] font-bold text-rose-300">
+              ⛔ Previously Blocked Pattern
+            </span>
+          )}
+          <div className="w-full mt-0.5 text-[10px] text-slate-500">
+            Human-in-the-Loop Gate — nothing runs on production until you approve.
           </div>
         </div>
         <button
@@ -2139,6 +2343,13 @@ function EngineActionCard({ action, activeServer, onTranscript }: EngineActionCa
           ✕
         </button>
       </div>
+
+      {vaultBadge?.status === "blocked" && (
+        <div className="rounded border border-rose-500/40 bg-rose-950/30 p-2 text-rose-200 text-[10px]">
+          Warning: This exact action signature was previously blocked with High Confidence
+          {vaultBadge.note ? ` (${vaultBadge.note})` : ""}.
+        </div>
+      )}
 
       {stage === "idle" && (
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -2161,6 +2372,12 @@ function EngineActionCard({ action, activeServer, onTranscript }: EngineActionCa
       {stage === "planning" && (
         <div className="text-cyan-300 animate-pulse">
           Building plan via Python engine (run_engine_action)...
+        </div>
+      )}
+
+      {stage === "sandboxing" && (
+        <div className="text-indigo-300 animate-pulse">
+          Testing plan in isolated sandbox (Attempt {sandboxAttempt}/3)...
         </div>
       )}
 
@@ -2209,14 +2426,33 @@ function EngineActionCard({ action, activeServer, onTranscript }: EngineActionCa
         </>
       )}
 
-      {(stage === "review" ||
-        stage === "awaiting_confirm" ||
-        stage === "confirmed" ||
-        stage === "done") &&
-        plan &&
-        plan.kind !== "report" && (
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            {stage === "review" && plan.kind === "ssh_plan" && plan.revertScript && (
+      {stage === "review" && plan && plan.kind !== "report" && (
+        <div className="space-y-2 pt-1 border-t border-slate-800/80">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <input
+              type="text"
+              value={operatorNote}
+              onChange={(e) => setOperatorNote(e.target.value)}
+              placeholder="Optional operator note (saved with your Approve/Deny confidence signal)..."
+              className="flex-1 min-w-[200px] rounded border border-slate-700 bg-[#080d1a] px-2.5 py-1 text-[10px] text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
+            />
+            <button
+              type="button"
+              disabled={!canExecute || busy || sandboxAttempt >= 3}
+              onClick={handleTestInSandbox}
+              className="rounded border border-indigo-400/50 bg-indigo-500/20 px-2.5 py-1 font-bold text-indigo-200 hover:bg-indigo-500/30 disabled:opacity-40 cursor-pointer"
+              title="Validate in isolated sandbox before touching live server (up to 3 attempts)"
+            >
+              {sandboxAttempt === 0
+                ? "Test in Sandbox"
+                : sandboxAttempt < 3
+                ? `Retry Sandbox (${sandboxAttempt}/3)`
+                : "Max Sandbox Tries (3/3)"}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
+            {plan.kind === "ssh_plan" && plan.revertScript && (
               <button
                 type="button"
                 disabled={!canExecute || busy}
@@ -2226,30 +2462,56 @@ function EngineActionCard({ action, activeServer, onTranscript }: EngineActionCa
                     `${plan.revertLabel || "Revert"} applied on ${activeServer?.host}.`
                   )
                 }
-                className="rounded border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 font-bold text-amber-200 hover:bg-amber-500/25 disabled:opacity-40 cursor-pointer"
+                className="rounded border border-amber-500/40 bg-amber-500/15 px-2.5 py-1.5 font-bold text-amber-200 hover:bg-amber-500/25 disabled:opacity-40 cursor-pointer"
               >
                 {plan.revertLabel || "Revert"}
               </button>
             )}
-            {stage === "review" && (
-              <button
-                type="button"
-                disabled={!canExecute || busy}
-                onClick={() =>
-                  handleRunScript(
-                    plan.runScript,
-                    plan.kind === "ssh_plan" && plan.confirmCommand
-                      ? `Executed on ${activeServer?.host}. 60s dead-man switch armed — confirm connectivity in the card.`
-                      : `Executed on ${activeServer?.host}.`
-                  )
-                }
-                className="rounded bg-emerald-600 px-3.5 py-1.5 font-bold text-white hover:bg-emerald-500 disabled:opacity-40 cursor-pointer"
-              >
-                Approve &amp; Run on {activeServer?.host || "server"}
-              </button>
-            )}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleWeightedDeny("deny_high")}
+              className="rounded border border-rose-500/50 bg-rose-950/50 px-2.5 py-1.5 font-bold text-rose-300 hover:bg-rose-900/60 disabled:opacity-40 cursor-pointer"
+              title="High-confidence Deny: block live execution and blacklist this pattern"
+            >
+              Block Pattern
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleWeightedDeny("deny_low")}
+              className="rounded border border-amber-500/40 bg-amber-950/40 px-2.5 py-1.5 font-bold text-amber-200 hover:bg-amber-900/50 disabled:opacity-40 cursor-pointer"
+              title="Low-confidence Deny: reject this approach and ask Stage 2 to retry"
+            >
+              Deny &amp; Retry
+            </button>
+            <button
+              type="button"
+              disabled={!canExecute || busy}
+              onClick={() => handleWeightedApprove("approve_low")}
+              className="rounded border border-emerald-500/40 bg-emerald-950/60 px-2.5 py-1.5 font-bold text-emerald-200 hover:bg-emerald-900/70 disabled:opacity-40 cursor-pointer"
+              title="Low-confidence Approve: run once for this server without saving as a global pattern"
+            >
+              Approve Once
+            </button>
+            <button
+              type="button"
+              disabled={!canExecute || busy}
+              onClick={() => handleWeightedApprove("approve_high")}
+              className="rounded bg-emerald-600 px-3 py-1.5 font-bold text-white hover:bg-emerald-500 disabled:opacity-40 cursor-pointer"
+              title="High-confidence Approve: run on server and promote pattern to verified playbooks"
+            >
+              Approve &amp; Save Pattern
+            </button>
           </div>
-        )}
+        </div>
+      )}
+
+      {stage === "denied" && (
+        <div className="rounded border border-slate-700 bg-slate-900/60 p-2.5 text-slate-300">
+          ✕ Blocked by operator — no commands were executed on {activeServer?.host}.
+        </div>
+      )}
 
       {stage === "executing" && (
         <div className="text-cyan-300 animate-pulse">

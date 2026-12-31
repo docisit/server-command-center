@@ -1,83 +1,154 @@
+import hashlib
 import json
 import os
-import sqlite3
 from datetime import datetime, timezone
+from pathlib import Path
+from db import get_conn
 
-BASE_DIR = os.path.dirname(__file__)
-DB_PATH = os.path.join(BASE_DIR, "scc_fixes.db")
-JSON_EXPORT_PATH = os.path.join(BASE_DIR, "known_fixes.json")
+ENGINE_ROOT = Path(os.environ.get("SCC_ENGINE_DIR") or Path(__file__).resolve().parent.parent)
+JSON_EXPORT_PATH = ENGINE_ROOT / "memory" / "known_fixes.json"
 
-def _get_conn() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    conn.execute(
+
+def compute_fingerprint(action: str, payload: dict) -> str:
+    canonical = json.dumps({"action": action, "payload": payload}, sort_keys=True)
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:24]
+
+
+def lookup_fix(action: str, payload: dict, host_name: str | None = None) -> dict:
+    fp = compute_fingerprint(action, payload)
+    conn = get_conn()
+    row = conn.execute(
         """
-        CREATE TABLE IF NOT EXISTS verified_fixes (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            service TEXT NOT NULL,
-            symptom TEXT NOT NULL,
-            root_cause TEXT NOT NULL,
-            fix_script TEXT NOT NULL,
-            verified_in_sandbox INTEGER NOT NULL DEFAULT 0,
-            times_reused INTEGER NOT NULL DEFAULT 0,
-            created_at TEXT NOT NULL
-        )
-        """
-    )
-    conn.commit()
-    return conn
-
-def export_to_json(conn: sqlite3.Connection) -> None:
-    rows = conn.execute(
-        "SELECT id, service, symptom, root_cause, fix_script, verified_in_sandbox, times_reused, created_at FROM verified_fixes ORDER BY id DESC"
-    ).fetchall()
-    payload = {
-        "version": "1.0",
-        "updated_at": datetime.now(timezone.utc).isoformat(),
-        "total_fixes": len(rows),
-        "fixes": [dict(r) for r in rows],
+        SELECT id, fingerprint, symptom, status, confidence, failure_reason, verified_at, applied_at
+        FROM fixes
+        WHERE fingerprint = ?
+        ORDER BY confidence DESC, id DESC
+        LIMIT 1
+        """,
+        (fp,),
+    ).fetchone()
+    attempts = conn.execute(
+        "SELECT COUNT(*) AS cnt FROM fixes WHERE fingerprint = ? AND status = 'sandbox_failed'",
+        (fp,),
+    ).fetchone()["cnt"]
+    conn.close()
+    return {
+        "fingerprint": fp,
+        "found": row is not None,
+        "record": dict(row) if row else None,
+        "failed_attempts": attempts,
     }
-    with open(JSON_EXPORT_PATH, "w", encoding="utf-8") as f:
-        json.dump(payload, f, indent=2)
 
-def save_verified_fix(
-    service: str,
-    symptom: str,
-    root_cause: str,
-    fix_script: str,
-    verified_in_sandbox: bool = False,
+
+def record_sandbox_attempt(
+    action: str,
+    payload: dict,
+    summary: str,
+    passed: bool,
+    attempt: int = 1,
+    failure_reason: str = "",
 ) -> dict:
-    conn = _get_conn()
+    fp = compute_fingerprint(action, payload)
+    conn = get_conn()
     now = datetime.now(timezone.utc).isoformat()
+    status = "sandbox_passed" if passed else "sandbox_failed"
+    conf = 1 if passed else -1
     cur = conn.execute(
         """
-        INSERT INTO verified_fixes (service, symptom, root_cause, fix_script, verified_in_sandbox, created_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO fixes (fingerprint, symptom, proposal_json, status, confidence, failure_reason, file_type, verified_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """,
-        (service.strip().lower(), symptom.strip(), root_cause.strip(), fix_script.strip(), 1 if verified_in_sandbox else 0, now),
+        (
+            fp,
+            summary.strip(),
+            json.dumps({"action": action, "payload": payload, "attempt": attempt}),
+            status,
+            conf,
+            failure_reason.strip() if not passed else None,
+            action,
+            now if passed else None,
+        ),
     )
     conn.commit()
     fix_id = cur.lastrowid
-    export_to_json(conn)
     conn.close()
-    return {"saved": True, "id": fix_id, "json_path": JSON_EXPORT_PATH}
+    return {
+        "id": fix_id,
+        "fingerprint": fp,
+        "status": status,
+        "attempt": attempt,
+        "can_retry": (not passed) and attempt < 3,
+    }
 
-def search_known_fixes(query: str, limit: int = 3) -> dict:
-    conn = _get_conn()
-    if not os.path.exists(JSON_EXPORT_PATH):
-        export_to_json(conn)
 
-    tokens = [t.lower() for t in query.split() if len(t) >= 3]
-    rows = conn.execute("SELECT * FROM verified_fixes ORDER BY id DESC").fetchall()
+def record_operator_decision(
+    action: str,
+    payload: dict,
+    summary: str,
+    decision: str,
+    note: str = "",
+    sandbox_verified: bool = False,
+) -> dict:
+    """
+    decision:
+      - approve_high: verified reusable pattern (+2 confidence, status='verified')
+      - approve_low:  one-off edge case (+0 confidence, status='applied_once')
+      - deny_low:     wrong approach, retryable (-1 confidence, status='retry_requested')
+      - deny_high:    dangerous/false positive (-100 confidence, status='blocked')
+    """
+    fp = compute_fingerprint(action, payload)
+    conn = get_conn()
+    now = datetime.now(timezone.utc).isoformat()
 
-    scored = []
-    for r in rows:
-        haystack = f"{r['service']} {r['symptom']} {r['root_cause']}".lower()
-        score = sum(1 for t in tokens if t in haystack)
-        if score > 0:
-            scored.append((score, dict(r)))
+    mapping = {
+        "approve_high": ("verified", 3 if sandbox_verified else 2, now),
+        "approve_low": ("applied_once", 0, now),
+        "deny_low": ("retry_requested", -1, None),
+        "deny_high": ("blocked", -100, None),
+    }
+    status, delta, applied_ts = mapping.get(decision, ("proposed", 0, None))
 
-    scored.sort(key=lambda x: x[0], reverse=True)
-    matches = [item for _, item in scored[:limit]]
+    existing = conn.execute(
+        "SELECT id, confidence FROM fixes WHERE fingerprint = ? ORDER BY id DESC LIMIT 1",
+        (fp,),
+    ).fetchone()
+
+    if existing:
+        new_conf = -100 if decision == "deny_high" else (existing["confidence"] + delta)
+        conn.execute(
+            """
+            UPDATE fixes
+            SET status = ?, confidence = ?, failure_reason = COALESCE(NULLIF(?, ''), failure_reason),
+                applied_at = COALESCE(?, applied_at)
+            WHERE id = ?
+            """,
+            (status, new_conf, note.strip(), applied_ts, existing["id"]),
+        )
+        fix_id = existing["id"]
+    else:
+        cur = conn.execute(
+            """
+            INSERT INTO fixes (fingerprint, symptom, proposal_json, status, confidence, failure_reason, file_type, applied_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                fp,
+                summary.strip(),
+                json.dumps({"action": action, "payload": payload}),
+                status,
+                delta,
+                note.strip() or None,
+                action,
+                applied_ts,
+            ),
+        )
+        fix_id = cur.lastrowid
+
+    conn.commit()
     conn.close()
-    return {"matched_count": len(matches), "fixes": matches}
+    return {
+        "id": fix_id,
+        "fingerprint": fp,
+        "decision": decision,
+        "status": status,
+    }
