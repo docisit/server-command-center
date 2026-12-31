@@ -79,37 +79,62 @@ jobs:
 
 
       - uses: actions/setup-python@v6
+        if: matrix.platform != 'macos-latest'
         with:
           python-version: "3.12"
-          architecture: ${{ matrix.platform == 'macos-latest' && 'universal2' || 'x64' }}
 
-      - name: Build standalone scc-engine sidecar
+      - name: Build standalone scc-engine sidecar (Linux/Windows)
+        if: matrix.platform != 'macos-latest'
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r engine/requirements.txt pyinstaller
+          TARGET_TRIPLE=$(rustc -vV | sed -n 's|host: ||p')
+          mkdir -p src-tauri/binaries
+          pyinstaller --onefile --clean \
+            --paths engine --hidden-import=db \
+            --name scc-engine \
+            --distpath src-tauri/binaries engine/cli.py
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            mv src-tauri/binaries/scc-engine.exe "src-tauri/binaries/scc-engine-${TARGET_TRIPLE}.exe"
+          else
+            mv src-tauri/binaries/scc-engine "src-tauri/binaries/scc-engine-${TARGET_TRIPLE}"
+          fi
+
+      - uses: actions/setup-python@v6
+        if: matrix.platform == 'macos-latest'
+        with:
+          python-version: "3.12"
+          architecture: arm64
+
+      - name: Build macOS arm64 scc-engine sidecar
+        if: matrix.platform == 'macos-latest'
         shell: bash
         run: |
           python -m pip install --upgrade pip
           pip install -r engine/requirements.txt pyinstaller
           mkdir -p src-tauri/binaries
-          if [[ "$RUNNER_OS" == "macOS" ]]; then
-            arch -arm64 pyinstaller --onefile --clean --target-architecture arm64 \
-              --paths engine --hidden-import=db \
-              --name scc-engine-aarch64-apple-darwin \
-              --distpath src-tauri/binaries engine/cli.py
-            arch -x86_64 pyinstaller --onefile --clean --target-architecture x86_64 \
-              --paths engine --hidden-import=db \
-              --name scc-engine-x86_64-apple-darwin \
-              --distpath src-tauri/binaries engine/cli.py
-          else
-            TARGET_TRIPLE=$(rustc -vV | sed -n 's|host: ||p')
-            pyinstaller --onefile --clean \
-              --paths engine --hidden-import=db \
-              --name scc-engine \
-              --distpath src-tauri/binaries engine/cli.py
-            if [[ "$RUNNER_OS" == "Windows" ]]; then
-              mv src-tauri/binaries/scc-engine.exe "src-tauri/binaries/scc-engine-${TARGET_TRIPLE}.exe"
-            else
-              mv src-tauri/binaries/scc-engine "src-tauri/binaries/scc-engine-${TARGET_TRIPLE}"
-            fi
-          fi
+          pyinstaller --onefile --clean \
+            --paths engine --hidden-import=db \
+            --name scc-engine-aarch64-apple-darwin \
+            --distpath src-tauri/binaries engine/cli.py
+
+      - uses: actions/setup-python@v6
+        if: matrix.platform == 'macos-latest'
+        with:
+          python-version: "3.12"
+          architecture: x64
+
+      - name: Build macOS x86_64 scc-engine sidecar
+        if: matrix.platform == 'macos-latest'
+        shell: bash
+        run: |
+          arch -x86_64 python -m pip install --upgrade pip
+          arch -x86_64 pip install -r engine/requirements.txt pyinstaller
+          arch -x86_64 pyinstaller --onefile --clean \
+            --paths engine --hidden-import=db \
+            --name scc-engine-x86_64-apple-darwin \
+            --distpath src-tauri/binaries engine/cli.py
 
       - name: Build Tauri bundles
         uses: tauri-apps/tauri-action@v0
