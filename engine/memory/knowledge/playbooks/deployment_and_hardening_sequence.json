@@ -25,19 +25,19 @@
     "memory.active_facts"
   ],
   "do_not_flag": [
-    "SSH listening on port 22 with port 22 closed \u2014 intentional hardening step",
+    "SSH listening on <hardened_ssh_port> with port 22 closed \u2014 intentional hardening step",
     "60-second firewall auto-rollback dead-man timer \u2014 built-in lockout protection during UFW/firewalld updates"
   ],
   "steps": [
     "1. System & User Baseline: Update OS packages and verify a non-root sudo admin user exists with Ed25519 SSH key authentication.",
-    "2. Firewall First (Before SSH Port Move): Allow the hardened SSH port (22/tcp) plus HTTP/HTTPS (80, 443) in UFW or firewalld using the 60-second dead-man rollback protection.",
+    "2. Firewall First (Before SSH Port Move): Allow the hardened SSH port (<hardened_ssh_port>/tcp) plus HTTP/HTTPS (80, 443) in UFW or firewalld using the 60-second dead-man rollback protection.",
     "3. SSH Daemon Hardening: Set Port 22, PermitRootLogin no, PasswordAuthentication no, KbdInteractiveAuthentication no, and AllowUsers in /etc/ssh/sshd_config, test with sshd -t, and reload ssh.",
-    "4. Intrusion Prevention: Configure /etc/fail2ban/jail.local with ignoreip whitelisting admin/VPN IPs and [sshd] watching port = 22.",
+    "4. Intrusion Prevention: Configure /etc/fail2ban/jail.local with ignoreip whitelisting admin/VPN IPs and [sshd] watching port = <hardened_ssh_port>.",
     "5. App & Database Isolation: Bind PostgreSQL (5432), MariaDB (3306), and Redis (6379) to 127.0.0.1, place .env and private/ folders outside public web roots, and lock Drupal settings.php to 0444.",
     "6. TLS & Final Audit: Issue Let's Encrypt certificates via Certbot, enable HSTS on HTTPS server blocks, and run a full Security & Health Audit."
   ],
   "verify": [
-    "sshd -t && ss -ltnp | grep -E ':(22|80|443)\\b'",
+    "sshd -t && ss -ltnp | grep -E ':(<hardened_ssh_port>|80|443)\\b'",
     "ufw status verbose 2>/dev/null || firewall-cmd --list-all 2>/dev/null",
     "fail2ban-client status sshd"
   ],

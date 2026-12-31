@@ -26,7 +26,7 @@
     "Include": "drop-in directory directive; /etc/ssh/sshd_config.d/*.conf — drop-ins override earlier settings"
   },
   "common_issues": [
-    "Port 22 still configured — the server is hardened to 22; port 22 should not be listening",
+    "Port 22 still configured — the server is hardened to <hardened_ssh_port>; port 22 should not be listening",
     "Port 22 attempts in logs are scanner noise — port 22 is intentionally closed, not a finding",
     "PasswordAuthentication yes on a key-only server — should be no",
     "PermitRootLogin yes — should be no or prohibit-password",
@@ -46,7 +46,7 @@
     "journalctl -u ssh --since '10 minutes ago' --no-pager"
   ],
   "fixes": [
-    {"issue": "port not 22", "fix": "set Port 22 in sshd_config (or a drop-in), run sshd -t, reload sshd — and confirm firewalld/ufw allows 22 BEFORE the reload"},
+    {"issue": "port not <hardened_ssh_port>", "fix": "set Port <hardened_ssh_port> in sshd_config (or a drop-in), run sshd -t, reload sshd — and confirm firewalld/ufw allows <hardened_ssh_port> BEFORE the reload"},
     {"issue": "password auth enabled", "fix": "set PasswordAuthentication no and KbdInteractiveAuthentication no, run sshd -t, reload sshd"},
     {"issue": "root login allowed", "fix": "set PermitRootLogin no (or prohibit-password), run sshd -t, reload sshd"},
     {"issue": "KbdInteractiveAuthentication yes", "fix": "set KbdInteractiveAuthentication no, run sshd -t, reload sshd"},
@@ -56,9 +56,9 @@
     {"issue": "conflicting drop-in", "fix": "audit /etc/ssh/sshd_config.d/*.conf for Port or auth overrides; remove or fix the conflicting file, then reload"}
   ],
   "do_not_flag": [
-    "port 22 not listening — port 22 is closed by design; the server is hardened to 22",
+    "port 22 not listening — port 22 is closed by design; the server is hardened to <hardened_ssh_port>",
     "connection attempts to port 22 — scanner noise, not a finding",
-    "SSH on non-standard port 22 — this is intentional hardening",
+    "SSH on non-standard port <hardened_ssh_port> — this is intentional hardening",
     "PermitRootLogin no — correct on a hardened server",
     "PasswordAuthentication no — correct on a key-only server",
     "port 22 allowed in the firewall before onboarding — the onboarding moves SSH to 22 and closes 22",

@@ -1,9 +1,22 @@
+import os
 import sqlite3
+import sys
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 
-DB_PATH = Path(__file__).resolve().parent / "scc_memory.sqlite"
+ENGINE_ROOT = Path(os.environ.get("SCC_ENGINE_DIR") or Path(__file__).resolve().parent)
+
+
+def _default_db_path() -> Path:
+    if os.environ.get("SCC_DATA_DIR"):
+        return Path(os.environ["SCC_DATA_DIR"]) / "scc_memory.sqlite"
+    if getattr(sys, "frozen", False):
+        return Path.home() / ".server-command-center" / "scc_memory.sqlite"
+    return ENGINE_ROOT / "scc_memory.sqlite"
+
+
+DB_PATH = _default_db_path()
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS facts (
@@ -110,10 +123,10 @@ CREATE INDEX IF NOT EXISTS audit_findings_by_audit
 """
 
 SEED_FACTS = [
-    (None, "ssh", "port", "22", "user"),
-    (None, "ssh", "policy", "22_closed_by_design", "user"),
-    (None, "ssh", "port_22", "closed", "user"),
-    (None, "fail2ban", "sshd_port", "22", "user"),
+    (None, "ssh", "onboarding_default_port", "22", "user"),
+    (None, "ssh", "hardening_port_policy", "suggest_unique_high_port", "user"),
+    (None, "ssh", "policy", "22_closed_after_hardening", "user"),
+    (None, "fail2ban", "sshd_port_policy", "match_active_sshd_port", "user"),
     (None, "layout", "static_root", "/var/www/<domain>/public_html", "user"),
     (None, "layout", "app_root", "/opt/<app>", "user"),
     (None, "layout", "drupal_root", "/opt/drupal", "user"),
@@ -149,7 +162,7 @@ def seed_facts(conn: sqlite3.Connection) -> int:
 def load_seed_files(conn: sqlite3.Connection) -> int:
     """Run every *.sql file in engine/seeds/ once at startup. Idempotent
     because the files use INSERT OR IGNORE / INSERT OR REPLACE."""
-    seeds_dir = Path(__file__).resolve().parent / "seeds"
+    seeds_dir = ENGINE_ROOT / "seeds"
     if not seeds_dir.exists():
         return 0
     loaded = 0

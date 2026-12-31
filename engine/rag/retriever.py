@@ -3,7 +3,8 @@ import os
 import re
 from pathlib import Path
 
-KNOWLEDGE_ROOT = Path(__file__).resolve().parent.parent / "memory" / "knowledge"
+ENGINE_ROOT = Path(os.environ.get("SCC_ENGINE_DIR") or Path(__file__).resolve().parent.parent)
+KNOWLEDGE_ROOT = ENGINE_ROOT / "memory" / "knowledge"
 INDEX_PATH = KNOWLEDGE_ROOT / "index.json"
 
 
@@ -25,7 +26,7 @@ def _load_playbooks() -> list[dict]:
     entries = _load_index()
     playbooks: list[dict] = []
     for stem, meta in entries.items():
-        if meta.get("kind") != "playbooks":
+        if meta.get("kind") not in ("playbooks", "config", "concepts"):
             continue
         path = KNOWLEDGE_ROOT / meta["path"]
         try:

@@ -11,7 +11,7 @@
     "maxretry": "failures allowed within findtime before ban; default 5 for sshd, lower to 3",
     "backend": "log reading backend: auto, systemd, pyinotify; systemd is right for journald logs on modern Ubuntu/RHEL",
     "[sshd]": "the SSH jail — enabled true, port 22, filter sshd, maxretry 3, bantime 1h",
-    "port": "port the jail watches — must match the sshd Port (22), not 22",
+    "port": "port the jail watches — must match the sshd Port (<hardened_ssh_port>), not 22",
     "logpath": "log file path when backend is not systemd; journalmatch for systemd backend",
     "action": "what happens on ban — iptables-multiport, nftables-multiport, firewallcmd-rich-rules (firewalld)",
     "banaction": "default action used by all jails; on firewalld use firewallcmd-rich-rules",
@@ -22,7 +22,7 @@
     "botnet": "custom jail that blocks known bad IPs from a blocklist file — SCC syncs this"
   },
   "common_issues": [
-    "sshd jail watching port 22 — the server is hardened to 22; the jail must watch 22",
+    "sshd jail watching port 22 — the server is hardened to <hardened_ssh_port>; the jail must watch 22",
     "ignoreip missing the admin IP — the admin gets banned by their own jail",
     "ignoreip missing 127.0.0.1/8 — local connections get banned",
     "backend auto on a systemd host — may fail to find logs; set backend = systemd",

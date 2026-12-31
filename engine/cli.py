@@ -1,5 +1,17 @@
 import sys
 import json
+import os
+import sys
+from pathlib import Path
+
+# Resolve --engine-dir if passed by Rust sidecar launcher
+if "--engine-dir" in sys.argv:
+    idx = sys.argv.index("--engine-dir")
+    if idx + 1 < len(sys.argv):
+        engine_dir = str(Path(sys.argv[idx + 1]).resolve())
+        os.environ["SCC_ENGINE_DIR"] = engine_dir
+        if engine_dir not in sys.path:
+            sys.path.insert(0, engine_dir)
 from pydantic import ValidationError
 from firewall.schemas import FirewallBackend, FirewallRule
 from firewall.executor import generate_execution_plan

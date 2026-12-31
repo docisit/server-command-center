@@ -12,6 +12,7 @@ next-env.d.ts
 # Rust & Tauri build artifacts
 /src-tauri/target/
 /src-tauri/gen/schemas/
+src-tauri/binaries/
 *.pdb
 
 # Python virtual environment & bytecode

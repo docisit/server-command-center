@@ -25,7 +25,7 @@
   ],
   "do_not_flag": [
     "port 22 is closed by design after hardening",
-    "SSH on 22 is correct",
+    "SSH on <hardened_ssh_port> is correct",
     "UFW inactive and port 22 allowed before onboarding — this is the default, not a finding",
     "firewalld active and port 22 allowed before onboarding — this is the default on RHEL family",
     "PasswordAuthentication yes before onboarding — SCC disables it during onboarding",
@@ -35,21 +35,21 @@
   "steps": [
     "1. Verify the connection and record the OS: run `uname -a; cat /etc/os-release` through the engine. Store the OS and version in hosts.os. The copilot reads the matching os/*.json profile for package manager, service manager, and firewall default.",
     "2. Discover the baseline: `ss -ltnp`, `systemctl list-units --type=service --state=running`, `ip a`, `df -h`, `free -m`. Record what is already running so the onboarding does not install duplicates and so later audits compare against it.",
-    "3. Secure SSH with security.ssh_harden_plan: new_port 22, disable_password_auth true, disable_root_login true, firewall_backend matching the OS (ufw on Ubuntu, firewalld on CentOS). This is ONE atomic approval — the engine allows 22 in the firewall first, then moves sshd, then reloads, then closes 22, with rollback on failure. Never split firewall and sshd changes into separate cards.",
-    "4. If the engine cannot execute the atomic plan, fall back to the ordered steps and warn the user: allow 22 in the firewall FIRST, then change sshd Port to 22, then sshd -t and reload sshd, then close 22. The order is mandatory — doing sshd first locks the user out.",
+    "3. Secure SSH with security.ssh_harden_plan: new_port <hardened_ssh_port> (unique unprivileged port 2200-65000), disable_password_auth true, disable_root_login true, firewall_backend matching the OS (ufw on Ubuntu, firewalld on CentOS). This is ONE atomic approval — the engine allows <hardened_ssh_port> in the firewall first, then moves sshd, then reloads, then closes 22, with rollback on failure. Never split firewall and sshd changes into separate cards.",
+    "4. If the engine cannot execute the atomic plan, fall back to the ordered steps and warn the user: allow <hardened_ssh_port> in the firewall FIRST, then change sshd Port to <hardened_ssh_port>, then sshd -t and reload sshd, then close 22. The order is mandatory — doing sshd first locks the user out.",
     "5. Enable the firewall with firewall.install_plan (ssh_port: 22, os_family: debian or rhel). The active SSH port is auto-whitelisted before the firewall is enabled. On Ubuntu this uses ufw; on CentOS firewalld.",
-    "6. Enable Fail2ban: install if missing, set the [sshd] jail port to 22, add the admin IP and 127.0.0.1/8 to ignoreip, set maxretry 3, bantime 1h, backend systemd, banaction iptables-multiport on Ubuntu or firewallcmd-rich-rules on CentOS. Use Security Tab -> FirewallFail2banPanel.",
+    "6. Enable Fail2ban: install if missing, set the [sshd] jail port to <hardened_ssh_port>, add the admin IP and 127.0.0.1/8 to ignoreip, set maxretry 3, bantime 1h, backend systemd, banaction iptables-multiport on Ubuntu or firewallcmd-rich-rules on CentOS. Use Security Tab -> FirewallFail2banPanel.",
     "7. Update the OS: apt-get update && apt-get upgrade -y (Ubuntu) or dnf upgrade -y (CentOS). Reboot only if the kernel was updated and the user approves.",
     "8. Set hostname, timezone, and NTP so log timestamps are consistent for later audits: hostnamectl set-hostname <name>, timedatectl set-timezone <tz>, systemctl enable --now systemd-timesyncd (Ubuntu) or chronyd (CentOS).",
     "9. Ask the user what they are deploying: static site, Next.js, Django, WordPress, Drupal, Minecraft, Docker, LXC, Kubernetes. Run only the matching app-* install skill. Do not install anything the user did not ask for.",
-    "10. After installs, run a Full Audit to confirm: no unexpected listening ports, firewall active, fail2ban sshd jail active on 22, SSH key-only auth, no failed services. Report the result and end the onboarding."
+    "10. After installs, run a Full Audit to confirm: no unexpected listening ports, firewall active, fail2ban sshd jail active on <hardened_ssh_port>, SSH key-only auth, no failed services. Report the result and end the onboarding."
   ],
   "verify": [
     "ss -ltnp | grep :22",
-    "ss -ltnp | grep :22  # expect no listener after hardening",
-    "ufw status verbose  # Ubuntu; expect active, 22 allowed, 22 denied",
+    "ss -ltnp | grep ':22\b'  # expect no listener after hardening",
+    "ufw status verbose  # Ubuntu; expect active, <hardened_ssh_port> allowed, 22 denied",
     "firewall-cmd --state  # CentOS; expect running",
-    "firewall-cmd --list-ports  # CentOS; expect 22/tcp",
+    "firewall-cmd --list-ports  # CentOS; expect <hardened_ssh_port>/tcp",
     "fail2ban-client status sshd",
     "sshd -t",
     "systemctl --failed",

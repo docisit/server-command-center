@@ -59,6 +59,25 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Build standalone scc-engine sidecar
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r engine/requirements.txt pyinstaller
+          TARGET_TRIPLE=$(rustc -vV | sed -n 's|host: ||p')
+          mkdir -p src-tauri/binaries
+          pyinstaller --onefile --clean --name scc-engine --distpath src-tauri/binaries engine/cli.py
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            mv src-tauri/binaries/scc-engine.exe "src-tauri/binaries/scc-engine-${TARGET_TRIPLE}.exe"
+          else
+            mv src-tauri/binaries/scc-engine "src-tauri/binaries/scc-engine-${TARGET_TRIPLE}"
+          fi
+
+
       - name: Build Tauri bundles
         uses: tauri-apps/tauri-action@v0
         env:

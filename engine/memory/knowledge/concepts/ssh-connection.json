@@ -6,13 +6,13 @@
   "ui_path": "Top Navigation Bar -> Hosts -> Add Host",
   "key_ideas": [
     "Ed25519 key only — no password authentication",
-    "SSH listens on 22 by default after hardening; port 22 is closed by design",
+    "SSH listens on <hardened_ssh_port> after hardening; port 22 is closed by design",
     "The connection is IP-locked to the admin's source IP",
     "The first connection runs the onboarding sequence: verify, discover, harden SSH, enable firewall, enable fail2ban, update, then ask what to install"
   ],
   "common_questions": [
     {"q": "why not port 22?", "a": "Port 22 is closed by design as part of hardening. 22 is the hardened port."},
-    {"q": "why does my SSH client fail on port 22?", "a": "Because the server is hardened to 22. Connect on 22."},
+    {"q": "why does my SSH client fail on port 22?", "a": "Because the server is hardened to <hardened_ssh_port>. Connect on 22."},
     {"q": "what is the onboarding sequence?", "a": "SSH harden (atomic, with rollback), firewall, fail2ban, updates, hostname/timezone/NTP, then install your stack."}
   ],
   "related": ["firewall", "rollback-timer", "fail2ban"],
