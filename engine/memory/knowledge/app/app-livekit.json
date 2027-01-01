@@ -1,0 +1,34 @@
+{
+  "name": "app-livekit",
+  "kind": "app",
+  "what": "LiveKit open-source WebRTC SFU media server for low-latency audio/video rooms, live streaming, and interactive broadcasting (Docker container or systemd binary).",
+  "detect": [
+    "command -v livekit-server",
+    "test -f /opt/scc-webrtc/livekit/docker-compose.yml",
+    "docker ps --format '{{.Names}}' 2>/dev/null | grep -E '^scc-livekit$'",
+    "systemctl is-active livekit-server"
+  ],
+  "install": [
+    "mkdir -p /opt/scc-webrtc/livekit && generate livekit.yaml + docker-compose.yml with auto-generated API key/secret and Redis connection",
+    "docker compose -f /opt/scc-webrtc/livekit/docker-compose.yml up -d"
+  ],
+  "verify": [
+    "docker ps --filter name=scc-livekit || systemctl status livekit-server --no-pager",
+    "ss -ltnp | grep -E ':(7880|7881)\\b'"
+  ],
+  "rollback": [
+    "docker compose -f /opt/scc-webrtc/livekit/docker-compose.yml down || systemctl stop livekit-server"
+  ],
+  "config_files": [
+    "/opt/scc-webrtc/livekit/livekit.yaml",
+    "/opt/scc-webrtc/livekit/docker-compose.yml",
+    "/etc/livekit.yaml"
+  ],
+  "related": [
+    "app-coturn",
+    "app-redis",
+    "app-docker",
+    "app-nextjs",
+    "nextjs_django_python_venv"
+  ]
+}

@@ -251,6 +251,49 @@ export default function ExtensionsHubPanel({
         )}
       </div>
 
+      {/* LiveKit & coturn WebRTC Infrastructure Card */}
+      <div className="rounded-lg border border-cyan-500/35 bg-[#060a15] p-4 space-y-3 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="font-mono font-bold uppercase text-cyan-300">
+              WebRTC Media Stack — LiveKit SFU &amp; coturn TURN/STUN
+            </span>
+            <p className="text-[11px] text-slate-400">
+              Deploy LiveKit &amp; coturn as isolated Docker containers (<code>/opt/scc-webrtc/</code>) or native systemd services with auto-generated secrets.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 font-mono">
+            <button
+              type="button"
+              disabled={!activeServer || busyId === "run:webrtc-inspect"}
+              onClick={() => handleRunScanner("webrtc-inspect", "LiveKit & coturn Configs")}
+              className="rounded border border-cyan-500/50 bg-cyan-500/15 px-2.5 py-1 text-[11px] text-cyan-200 hover:bg-cyan-500/25 disabled:opacity-40 cursor-pointer"
+            >
+              {busyId === "run:webrtc-inspect" ? "Reading..." : "View Generated Keys & Configs"}
+            </button>
+            {onAskAiCopilot && (
+              <button
+                type="button"
+                disabled={!activeServer}
+                onClick={() =>
+                  onAskAiCopilot(
+                    `Configure firewall rules and Nginx WSS reverse proxy for LiveKit (TCP 7880, TCP 7881, UDP 50000-60000) and coturn (TCP/UDP 3478, TLS 5349, UDP 49152-65535) on ${activeServer?.host}:`,
+                    "Architecture note: LiveKit SFU runs on the media server behind Nginx WSS SSL; coturn TURN/STUN runs best on a separate dedicated VPS/bare-metal node."
+                  )
+                }
+                className="rounded bg-cyan-500 px-2.5 py-1 text-[11px] font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-40 cursor-pointer"
+              >
+                AI Firewall &amp; WSS Proxy Plan
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="rounded border border-amber-500/40 bg-amber-950/25 px-3 py-2 text-[11px] text-amber-200">
+          <strong>Topology Best Practice:</strong> Run <strong>LiveKit</strong> alongside Redis on your media node, and deploy <strong>coturn</strong> on a <strong>separate dedicated VPS/bare-metal server</strong> whenever possible so TURN TLS (port 443/5349) and UDP media relays never contend with LiveKit or Nginx bandwidth.
+        </div>
+      </div>
+
       {/* Category Filter & Scanner Target Input */}
       {items.length > 0 && (
         <>
@@ -258,6 +301,7 @@ export default function ExtensionsHubPanel({
             <div className="flex flex-wrap gap-1.5 font-mono text-xs">
               {[
                 { id: "all", label: "All Extensions" },
+                { id: "webrtc", label: "LiveKit & WebRTC" },
                 { id: "runtimes", label: "Runtimes & Media" },
                 { id: "access", label: "VPN & SFTP" },
                 { id: "security", label: "Malware & CVE Scanners" },
@@ -348,6 +392,16 @@ export default function ExtensionsHubPanel({
                             className="rounded bg-cyan-500 px-3 py-1 font-bold text-slate-950 hover:bg-cyan-400 disabled:opacity-40 cursor-pointer"
                           >
                             Init Bare Repo
+                          </button>
+                        )}
+                        {["livekit", "livekit-docker", "coturn", "coturn-docker"].includes(ext.id) && (
+                          <button
+                            type="button"
+                            disabled={busyId === "run:webrtc-inspect"}
+                            onClick={() => handleRunScanner("webrtc-inspect", "LiveKit & coturn Config")}
+                            className="rounded bg-cyan-500 px-3 py-1 font-bold text-slate-950 hover:bg-cyan-400 disabled:opacity-40 cursor-pointer"
+                          >
+                            View Keys &amp; Config
                           </button>
                         )}
                       </>

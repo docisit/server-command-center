@@ -1,0 +1,49 @@
+{
+  "stem": "webrtc_livekit_coturn",
+  "title": "LiveKit WebRTC Media Server & Dedicated coturn TURN/STUN Setup",
+  "summary": "Deploy LiveKit SFU containers or systemd services with Redis, Nginx WSS SSL proxy, and a dedicated coturn TURN/STUN relay node.",
+  "ui_path": "Top Navigation Bar -> Extensions -> WebRTC & Media (LiveKit & coturn Configurator)",
+  "tags": [
+    "livekit",
+    "webrtc",
+    "coturn",
+    "turn",
+    "stun",
+    "sfu",
+    "media",
+    "rtc",
+    "7880",
+    "7881",
+    "3478",
+    "5349",
+    "udp",
+    "wss",
+    "video",
+    "stream"
+  ],
+  "uses_tools": [
+    "firewall.execution_plan",
+    "memory.get_knowledge"
+  ],
+  "do_not_flag": [
+    "coturn deployed on a separate dedicated VPS/bare-metal node from LiveKit \u2014 best-practice topology so TURN TLS on 443 and UDP relay ports never contend with LiveKit media traffic",
+    "UDP ports 50000-60000 open on LiveKit host or 49152-65535 on coturn node \u2014 required WebRTC RTP/SRTP media range"
+  ],
+  "steps": [
+    "1. Deploy LiveKit via Docker Compose (/opt/scc-webrtc/livekit/docker-compose.yml with host networking) or native systemd binary, paired with localhost Redis (127.0.0.1:6379) and an auto-generated API key/secret pair.",
+    "2. Configure an Nginx HTTPS/WSS reverse proxy with Let's Encrypt SSL forwarding to LiveKit signaling port 7880, and allow TCP 7880, TCP 7881 (ICE/TCP), and UDP 50000-60000 via UFW/firewalld with 60s rollback protection.",
+    "3. Deploy coturn on a separate dedicated server node whenever possible so TURN over TLS (443/5349) and UDP relay ranges do not compete with Nginx or LiveKit SFU bandwidth.",
+    "4. Link LiveKit to the dedicated coturn node using the shared static-auth-secret and verify TURN connectivity before going live."
+  ],
+  "verify": [
+    "docker ps --format 'table {{.Names}}\\t{{.Status}}' 2>/dev/null | grep -E 'scc-(livekit|coturn)' || true",
+    "ss -ltnup | grep -E ':(7880|7881|3478|5349)\\b' || true"
+  ],
+  "related": [
+    "app-livekit",
+    "app-coturn",
+    "app-redis",
+    "app-docker",
+    "app-nginx"
+  ]
+}

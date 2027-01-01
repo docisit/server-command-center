@@ -254,6 +254,42 @@ items = [
         "versionOrDetail": ver(["redis-server", "--version"]) or "Not installed",
         "ramImpact": "Lightweight (~15MB)",
         "description": "High-speed in-memory cache bound strictly to 127.0.0.1 for Next.js, Django, and Drupal."
+    },
+    {
+        "id": "livekit-docker",
+        "name": "LiveKit WebRTC Server (Docker Container)",
+        "category": "webrtc",
+        "installed": os.path.exists("/opt/scc-webrtc/livekit/docker-compose.yml") or shutil.which("livekit-server") is not None,
+        "versionOrDetail": "Container (/opt/scc-webrtc/livekit)" if os.path.exists("/opt/scc-webrtc/livekit/docker-compose.yml") else (ver(["livekit-server", "--version"]) or "Not installed"),
+        "ramImpact": "Lightweight (~80MB–250MB)",
+        "description": "Open-source WebRTC SFU media server with auto-generated API keys, Redis room state, and host-network RTP ports."
+    },
+    {
+        "id": "livekit",
+        "name": "LiveKit WebRTC Server (Bare-Metal Binary)",
+        "category": "webrtc",
+        "installed": shutil.which("livekit-server") is not None,
+        "versionOrDetail": ver(["livekit-server", "--version"]) or "Not installed",
+        "ramImpact": "Lightweight (~70MB–220MB)",
+        "description": "Native Linux binary & systemd service for LiveKit SFU without Docker overhead."
+    },
+    {
+        "id": "coturn-docker",
+        "name": "coturn TURN/STUN Relay (Docker Container)",
+        "category": "webrtc",
+        "installed": os.path.exists("/opt/scc-webrtc/coturn/docker-compose.yml") or shutil.which("turnserver") is not None,
+        "versionOrDetail": "Container (/opt/scc-webrtc/coturn)" if os.path.exists("/opt/scc-webrtc/coturn/docker-compose.yml") else ("Installed (turnserver)" if shutil.which("turnserver") else "Not installed"),
+        "ramImpact": "Lightweight (~35MB)",
+        "description": "WebRTC NAT traversal relay container. Best deployed on a separate dedicated VPS/bare-metal server from LiveKit."
+    },
+    {
+        "id": "coturn",
+        "name": "coturn TURN/STUN Relay (Bare-Metal Systemd)",
+        "category": "webrtc",
+        "installed": shutil.which("turnserver") is not None,
+        "versionOrDetail": "Installed (/etc/turnserver.conf)" if shutil.which("turnserver") else "Not installed",
+        "ramImpact": "Lightweight (~25MB)",
+        "description": "Native coturn systemd daemon. Recommended on a separate dedicated server node for clean UDP relay throughput."
     }
 ]
 
@@ -299,6 +335,75 @@ pub async fn install_server_extension(
         "k3s" => "curl -sfL https://k3s.io | sh -",
         "redis" => {
             "sudo -n apt-get update -y && sudo -n apt-get install -y redis-server && sudo -n sed -i 's/^bind .*/bind 127.0.0.1 -::1/' /etc/redis/redis.conf && sudo -n systemctl enable --now redis-server"
+        }
+        "livekit-docker" => {
+            r#"command -v docker >/dev/null 2>&1 || (curl -fsSL https://docker.com | sudo -n sh); sudo -n mkdir -p /opt/scc-webrtc/livekit && API_KEY="API$(openssl rand -hex 6)" && API_SECRET="$(openssl rand -hex 24)" && printf "port: 7880
+rtc:
+  port_range_start: 50000
+  port_range_end: 60000
+  tcp_port: 7881
+  use_external_ip: true
+keys:
+  %s: %s
+logging:
+  level: info
+" "$API_KEY" "$API_SECRET" | sudo -n tee /opt/scc-webrtc/livekit/livekit.yaml >/dev/null && printf "services:
+  livekit:
+    image: livekit/livekit-server:latest
+    container_name: scc-livekit
+    restart: unless-stopped
+    network_mode: host
+    command: --config /etc/livekit.yaml
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+" | sudo -n tee /opt/scc-webrtc/livekit/docker-compose.yml >/dev/null && sudo -n chmod 600 /opt/scc-webrtc/livekit/livekit.yaml && cd /opt/scc-webrtc/livekit && sudo -n docker compose up -d"#
+        }
+        "livekit" => {
+            r#"curl -sSL https://livekit.io | sudo -n bash && sudo -n mkdir -p /etc/livekit && API_KEY="API$(openssl rand -hex 6)" && API_SECRET="$(openssl rand -hex 24)" && printf "port: 7880
+rtc:
+  port_range_start: 50000
+  port_range_end: 60000
+  tcp_port: 7881
+  use_external_ip: true
+keys:
+  %s: %s
+" "$API_KEY" "$API_SECRET" | sudo -n tee /etc/livekit.yaml >/dev/null && sudo -n chmod 600 /etc/livekit.yaml && sudo -n systemctl enable --now livekit-server 2>/dev/null || true"#
+        }
+        "coturn-docker" => {
+            r#"command -v docker >/dev/null 2>&1 || (curl -fsSL https://docker.com | sudo -n sh); sudo -n mkdir -p /opt/scc-webrtc/coturn && TURN_SECRET="$(openssl rand -hex 24)" && PUB_IP="$(curl -4 -s https://ifconfig.me || hostname -I | awk '{print $1}')" && printf "listening-port=3478
+tls-listening-port=5349
+fingerprint
+use-auth-secret
+static-auth-secret=%s
+realm=example.com
+external-ip=%s
+min-port=49152
+max-port=65535
+no-multicast-peers
+no-cli
+" "$TURN_SECRET" "$PUB_IP" | sudo -n tee /opt/scc-webrtc/coturn/turnserver.conf >/dev/null && printf "services:
+  coturn:
+    image: coturn/coturn:latest
+    container_name: scc-coturn
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./turnserver.conf:/etc/coturn/turnserver.conf:ro
+" | sudo -n tee /opt/scc-webrtc/coturn/docker-compose.yml >/dev/null && sudo -n chmod 600 /opt/scc-webrtc/coturn/turnserver.conf && cd /opt/scc-webrtc/coturn && sudo -n docker compose up -d"#
+        }
+        "coturn" => {
+            r#"sudo -n apt-get update -y && sudo -n apt-get install -y coturn && sudo -n sed -i 's/^#TURNSERVER_ENABLED=1/TURNSERVER_ENABLED=1/' /etc/default/coturn && TURN_SECRET="$(openssl rand -hex 24)" && PUB_IP="$(curl -4 -s https://ifconfig.me || hostname -I | awk '{print $1}')" && printf "listening-port=3478
+tls-listening-port=5349
+fingerprint
+use-auth-secret
+static-auth-secret=%s
+realm=example.com
+external-ip=%s
+min-port=49152
+max-port=65535
+no-multicast-peers
+no-cli
+" "$TURN_SECRET" "$PUB_IP" | sudo -n tee /etc/turnserver.conf >/dev/null && sudo -n chmod 600 /etc/turnserver.conf && sudo -n systemctl enable --now coturn"#
         }
         _ => return Err(format!("Unsupported extension ID: {}", extension_id)),
     };
@@ -347,6 +452,7 @@ pub async fn run_extension_scan(
             clean_target.trim_end_matches(".git"),
             clean_target.trim_end_matches(".git")
         ),
+        "webrtc-inspect" => "sudo -n cat /opt/scc-webrtc/livekit/livekit.yaml /etc/livekit.yaml /opt/scc-webrtc/coturn/turnserver.conf /etc/turnserver.conf 2>/dev/null || echo 'No LiveKit or coturn config files found yet.'".to_string(),
         _ => return Err(format!("Unsupported scanner/action: {}", scanner_id)),
     };
 

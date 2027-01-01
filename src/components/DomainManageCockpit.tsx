@@ -6,6 +6,7 @@ import {
   EnvVarEntry,
   readDomainEnvFile,
   readRemoteFile,
+  runSshScript,
   ServerProfile,
   writeDomainEnvFile,
 } from "@/lib/tauri-bridge";
@@ -64,6 +65,15 @@ export default function DomainManageCockpit({
   const [envNewKey, setEnvNewKey] = useState("");
   const [envNewValue, setEnvNewValue] = useState("");
   const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({});
+
+  // Drupal Guardrailed App Cockpit State
+  const [drupalChecked, setDrupalChecked] = useState(false);
+  const [isDrupalSite, setIsDrupalSite] = useState(false);
+  const [drupalProjectRoot, setDrupalProjectRoot] = useState("");
+  const [settingsPhpPath, setSettingsPhpPath] = useState("");
+  const [settingsPerms, setSettingsPerms] = useState<string>("");
+  const [drupalCmdInput, setDrupalCmdInput] = useState("drush status");
+  const [drupalOutput, setDrupalOutput] = useState<string>("");
 
   if (!activeServer || !domainSite) return null;
 
@@ -176,6 +186,139 @@ export default function DomainManageCockpit({
       setEnvExists(true);
       setNotice(msg);
       onLog?.("env", msg, false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const ownerUser = /^[a-z_][a-z0-9_-]*[$]?$/.test(site.owner_user)
+    ? site.owner_user
+    : "www-data";
+
+  async function handleProbeDrupal() {
+    setBusy("drupal-probe");
+    setError(null);
+    const cleanRoot = siteRoot.replace(/\/+$/, "");
+    const probeScript = `
+ROOT='${cleanRoot.replace(/'/g, "'\''")}'
+PROJ="$ROOT"
+if [ -f "$ROOT/../composer.json" ] && [ -f "$ROOT/core/lib/Drupal.php" ]; then
+  PROJ="$(cd "$ROOT/.." && pwd)"
+fi
+SETTINGS=""
+for cand in "$ROOT/sites/default/settings.php" "$PROJ/web/sites/default/settings.php" "$PROJ/sites/default/settings.php"; do
+  if [ -f "$cand" ]; then
+    SETTINGS="$cand"
+    break
+  fi
+done
+if [ -f "$PROJ/composer.json" ] && { [ -f "$PROJ/web/core/lib/Drupal.php" ] || [ -f "$PROJ/core/lib/Drupal.php" ] || [ -n "$SETTINGS" ]; }; then
+  PERMS="missing"
+  if [ -n "$SETTINGS" ]; then
+    PERMS=$(stat -c '%a' "$SETTINGS" 2>/dev/null || echo "unknown")
+  fi
+  echo "DRUPAL_DETECTED=1"
+  echo "PROJ_ROOT=$PROJ"
+  echo "SETTINGS_PATH=$SETTINGS"
+  echo "SETTINGS_PERMS=$PERMS"
+else
+  echo "DRUPAL_DETECTED=0"
+fi
+`;
+    try {
+      const out = await runSshScript({
+        host: server.host,
+        port: server.port,
+        username: server.username,
+        key_id: server.key_id,
+        script: probeScript,
+      });
+      const detected = out.includes("DRUPAL_DETECTED=1");
+      setDrupalChecked(true);
+      setIsDrupalSite(detected);
+      if (detected) {
+        const projMatch = out.match(/PROJ_ROOT=(.+)/);
+        const setMatch = out.match(/SETTINGS_PATH=(.*)/);
+        const permMatch = out.match(/SETTINGS_PERMS=(.*)/);
+        setDrupalProjectRoot(projMatch ? projMatch[1].trim() : cleanRoot);
+        setSettingsPhpPath(setMatch ? setMatch[1].trim() : "");
+        setSettingsPerms(permMatch ? permMatch[1].trim() : "");
+      } else {
+        setNotice(`No Drupal installation detected under ${cleanRoot}.`);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleToggleSettingsLock(lock: boolean) {
+    if (!settingsPhpPath) return;
+    setBusy("drupal-lock");
+    setError(null);
+    setNotice(null);
+    const safeSettings = settingsPhpPath.replace(/'/g, "'\''");
+    const cmd = lock
+      ? `sudo -n chown '${ownerUser}:${ownerUser}' '${safeSettings}' && sudo -n chmod 0444 '${safeSettings}' && sudo -n chmod 0555 "$(dirname '${safeSettings}')" && stat -c '%a' '${safeSettings}'`
+      : `sudo -n chmod 0755 "$(dirname '${safeSettings}')" && sudo -n chmod 0644 '${safeSettings}' && stat -c '%a' '${safeSettings}'`;
+    try {
+      const out = await runSshScript({
+        host: server.host,
+        port: server.port,
+        username: server.username,
+        key_id: server.key_id,
+        script: cmd,
+      });
+      const newPerm = out.trim().split(/\s+/).pop() || (lock ? "444" : "644");
+      setSettingsPerms(newPerm);
+      const msg = lock
+        ? `Locked ${settingsPhpPath} to 0444 (and sites/default to 0555).`
+        : `Unlocked ${settingsPhpPath} to 0644 for editing—remember to re-lock to 0444 afterward.`;
+      setNotice(msg);
+      onLog?.("drupal", msg, false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function handleRunGuardrailedDrupalCmd(rawCmd: string) {
+    const trimmed = rawCmd.trim();
+    if (!trimmed) return;
+    // Guardrail 1: Strictly allow only `drush ...` or `composer ...`
+    if (!/^(drush|composer)(\s+[a-zA-Z0-9_.:/@=^~*-]+)*$/.test(trimmed)) {
+      setError(
+        "Guardrail blocked command: only single `drush <args>` or `composer <args>` commands without shell operators (; && | $ `) are allowed."
+      );
+      return;
+    }
+    setBusy(`drupal-cmd:${trimmed}`);
+    setError(null);
+    const proj = (drupalProjectRoot || siteRoot).replace(/\/+$/, "").replace(/'/g, "'\''");
+    const binName = trimmed.split(/\s+/)[0];
+    const restArgs = trimmed.slice(binName.length).trim();
+    const runScript = `
+cd '${proj}' || exit 1
+BIN="${binName}"
+if [ "${binName}" = "drush" ] && [ -x "./vendor/bin/drush" ]; then
+  BIN="./vendor/bin/drush"
+fi
+sudo -n -u '${ownerUser}' -H "$BIN" ${restArgs} 2>&1
+`;
+    try {
+      const out = await runSshScript({
+        host: server.host,
+        port: server.port,
+        username: server.username,
+        key_id: server.key_id,
+        script: runScript,
+      });
+      setDrupalOutput(`$ sudo -u ${ownerUser} -H ${trimmed}\n\n${out || "(Command completed with no output)"}`);
+      onLog?.("drupal", `Ran "${trimmed}" as ${ownerUser} in ${drupalProjectRoot || siteRoot}`, false);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -475,6 +618,145 @@ export default function DomainManageCockpit({
             </div>
           )}
         </div>
+
+        {/* Drupal Guardrailed App Cockpit (Composer + Drush as Domain Owner + settings.php 0444 Lock) */}
+        {!isProxy && (
+          <div className="rounded-xl border border-indigo-500/35 bg-[#060b18] p-4 space-y-3 font-mono text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-bold uppercase text-indigo-300">
+                    Drupal Guardrailed App Cockpit
+                  </span>
+                  <span className="rounded bg-indigo-500/20 px-2 py-0.5 text-[10px] text-indigo-200">
+                    Runs as {ownerUser} (Never root)
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[11px] font-sans text-slate-400">
+                  Run Composer &amp; Drush safely under <code className="text-cyan-300">{ownerUser}</code> and toggle <code className="text-cyan-300">settings.php</code> <code className="text-emerald-300">0444</code> read-only protection.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={busy === "drupal-probe"}
+                onClick={handleProbeDrupal}
+                className="rounded-lg border border-indigo-400/50 bg-indigo-500/20 px-3 py-1.5 font-bold text-indigo-200 hover:bg-indigo-500/30 disabled:opacity-40 cursor-pointer"
+              >
+                {busy === "drupal-probe"
+                  ? "Checking Drupal..."
+                  : drupalChecked && isDrupalSite
+                  ? "Refresh Drupal Status"
+                  : "Open Drupal Console"}
+              </button>
+            </div>
+
+            {drupalChecked && isDrupalSite && (
+              <div className="space-y-3 border-t border-slate-800 pt-3">
+                {/* Project Root & settings.php 0444 Hardening Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-[#04070f] px-3 py-2 text-[11px]">
+                  <div className="space-y-0.5">
+                    <div>
+                      Project Root: <span className="text-cyan-300">{drupalProjectRoot}</span>
+                    </div>
+                    {settingsPhpPath && (
+                      <div className="flex items-center gap-2">
+                        <span>settings.php:</span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 font-bold ${
+                            settingsPerms === "444" || settingsPerms === "440"
+                              ? "bg-emerald-500/20 text-emerald-300"
+                              : "bg-amber-500/20 text-amber-300"
+                          }`}
+                        >
+                          {settingsPerms === "444" || settingsPerms === "440"
+                            ? `LOCKED (${settingsPerms})`
+                            : `WRITABLE (${settingsPerms || "unknown"})`}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {settingsPhpPath && (
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        disabled={busy === "drupal-lock"}
+                        onClick={() => handleToggleSettingsLock(false)}
+                        className="rounded border border-amber-500/50 bg-amber-500/15 px-2.5 py-1 text-amber-200 hover:bg-amber-500/25 disabled:opacity-40 cursor-pointer"
+                      >
+                        Unlock (0644) for Edit
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy === "drupal-lock"}
+                        onClick={() => handleToggleSettingsLock(true)}
+                        className="rounded border border-emerald-500/50 bg-emerald-500/20 px-2.5 py-1 font-bold text-emerald-200 hover:bg-emerald-500/30 disabled:opacity-40 cursor-pointer"
+                      >
+                        Hardening Lock (0444)
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* One-Click Guardrailed Drush & Composer Actions */}
+                <div className="flex flex-wrap gap-1.5 text-[11px]">
+                  {[
+                    { label: "drush status", cmd: "drush status" },
+                    { label: "drush cr (Cache Rebuild)", cmd: "drush cr" },
+                    { label: "drush updb -y (DB Updates)", cmd: "drush updb -y" },
+                    { label: "drush cex -y (Export Config)", cmd: "drush cex -y" },
+                    { label: "drush cim -y (Import Config)", cmd: "drush cim -y" },
+                    { label: "composer install --no-dev", cmd: "composer install --no-dev --optimize-autoloader" },
+                    { label: "composer outdated drupal/*", cmd: "composer outdated drupal/*" },
+                  ].map((act) => (
+                    <button
+                      key={act.cmd}
+                      type="button"
+                      disabled={Boolean(busy && busy.startsWith("drupal-cmd:"))}
+                      onClick={() => {
+                        setDrupalCmdInput(act.cmd);
+                        handleRunGuardrailedDrupalCmd(act.cmd);
+                      }}
+                      className="rounded border border-slate-700 bg-slate-900 px-2.5 py-1 text-cyan-200 hover:border-indigo-400 hover:bg-indigo-950/40 disabled:opacity-40 cursor-pointer"
+                    >
+                      {act.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Guardrailed Custom Drush / Composer Command Bar */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    handleRunGuardrailedDrupalCmd(drupalCmdInput);
+                  }}
+                  className="flex flex-wrap gap-2"
+                >
+                  <input
+                    type="text"
+                    value={drupalCmdInput}
+                    onChange={(e) => setDrupalCmdInput(e.target.value)}
+                    placeholder="drush pm:security or composer require drupal/pathauto"
+                    className="flex-1 min-w-[220px] rounded border border-slate-700 bg-[#090f1d] px-3 py-1.5 text-xs text-slate-100 focus:border-indigo-400 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={Boolean(busy && busy.startsWith("drupal-cmd:"))}
+                    className="rounded bg-indigo-500 px-3.5 py-1.5 font-bold text-white hover:bg-indigo-400 disabled:opacity-40 cursor-pointer"
+                  >
+                    {busy && busy.startsWith("drupal-cmd:") ? "Running..." : `Run as ${ownerUser}`}
+                  </button>
+                </form>
+
+                {drupalOutput && (
+                  <pre className="max-h-52 overflow-y-auto whitespace-pre-wrap rounded border border-slate-800 bg-[#03060c] p-3 text-[11px] text-slate-200">
+                    {drupalOutput}
+                  </pre>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

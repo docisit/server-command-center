@@ -1,0 +1,33 @@
+{
+  "name": "app-coturn",
+  "kind": "app",
+  "what": "coturn STUN/TURN media relay server for WebRTC NAT traversal (recommended on a dedicated separate VPS/bare-metal server from LiveKit for optimal UDP throughput and port 443 TLS relay).",
+  "detect": [
+    "command -v turnserver",
+    "test -f /opt/scc-webrtc/coturn/docker-compose.yml",
+    "docker ps --format '{{.Names}}' 2>/dev/null | grep -E '^scc-coturn$'",
+    "systemctl is-active coturn"
+  ],
+  "install": [
+    "mkdir -p /opt/scc-webrtc/coturn && generate turnserver.conf + docker-compose.yml with shared static-auth-secret",
+    "docker compose -f /opt/scc-webrtc/coturn/docker-compose.yml up -d"
+  ],
+  "verify": [
+    "docker ps --filter name=scc-coturn || systemctl status coturn --no-pager",
+    "ss -lunp | grep -E ':(3478|5349)\\b'"
+  ],
+  "rollback": [
+    "docker compose -f /opt/scc-webrtc/coturn/docker-compose.yml down || systemctl stop coturn"
+  ],
+  "config_files": [
+    "/opt/scc-webrtc/coturn/turnserver.conf",
+    "/opt/scc-webrtc/coturn/docker-compose.yml",
+    "/etc/turnserver.conf"
+  ],
+  "related": [
+    "app-livekit",
+    "app-docker",
+    "app-nginx",
+    "app-nginx"
+  ]
+}

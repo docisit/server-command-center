@@ -355,6 +355,18 @@
     "wordpress_and_redis": {
       "kind": "playbooks",
       "path": "playbooks/wordpress_and_redis.json"
+    },
+    "app-livekit": {
+      "kind": "app",
+      "path": "app/app-livekit.json"
+    },
+    "app-coturn": {
+      "kind": "app",
+      "path": "app/app-coturn.json"
+    },
+    "webrtc_livekit_coturn": {
+      "kind": "playbooks",
+      "path": "playbooks/webrtc_livekit_coturn.json"
     }
   }
 }
