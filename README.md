@@ -4,11 +4,11 @@
   <p><strong>A standalone, local-first desktop command center for managing Ubuntu Server, CentOS, and Linux infrastructure—with zero server-side agents. Scroll down for First-Time Run Instructions.</strong></p>
 
   <p>
-    <a href="https://github.com">
-      <img src="https://shields.io" alt="License: AGPL-3.0-or-later" />
+    <a href="https://github.com/docisit/server-command-center/blob/main/LICENSE">
+      <img src="public/screenshots/gnu-affer--general-public-lic-v3.png" alt="License: AGPL-3.0-or-later" />
     </a>
-    <a href="https://github.com">
-      <img src="https://shields.io" alt="Release v0.1.6" />
+    <a href="https://github.com/docisit/server-command-center/releases/tag/v0.1.6>
+      <img src="public/scc.png" alt="Release v0.1.6" />
     </a>
   </p>
 </div>
@@ -19,11 +19,12 @@ Click your operating system below to download the installer directly (or view al
 
 | Operating System | Architecture | Direct Download | Install Command / Notes |
 | :--- | :--- | :--- | :--- |
-| **Ubuntu / Debian** | `x86_64` | **[Server.Command.Center_0.1.6_amd64.deb](https://github.com/docisit/server-command-center/releases/download/v0.1.6/Server.Command.Center_0.1.6_amd64.deb)** (14.1 MB) | `sudo apt install ./Server.Command.Center_0.1.6_amd64.deb` |
-| **CentOS / RHEL / Fedora** | `x86_64` | **[Server.Command.Center-0.1.6-1.x86_64.rpm](https://github.com/docisit/server-command-center/releases/download/v0.1.6/Server.Command.Center-0.1.6-1.x86_64.rpm)** (14.2 MB) | `sudo dnf install ./Server.Command.Center-0.1.6-1.x86_64.rpm` |
-| **Linux (Portable)** | `x86_64` | **[Server.Command.Center_0.1.6_amd64.AppImage](https://github.com/docisit/server-command-center/releases/download/v0.1.6/Server.Command.Center_0.1.6_amd64.AppImage)** (88.3 MB) | `chmod +x Server.Command.Center_0.1.6_amd64.AppImage` |
-| **Windows (10 / 11)** | `x64` | **[Server.Command.Center_0.1.6_x64-setup.exe](https://github.com/docisit/server-command-center/releases/download/v0.1.6/Server.Command.Center_0.1.6_x64-setup.exe)** (11.4 MB) • **[.msi](https://github.com/docisit/server-command-center/releases/download/v0.1.6/Server.Command.Center_0.1.6_x64_en-US.msi)** | Double-click installer (`More info -> Run anyway` if SmartScreen prompts) |
-| **macOS (Apple Silicon & Intel)** | `universal` | **[Latest Releases Page](https://github.com/docisit/)** | Open `.dmg` and drag to Applications |
+| **Ubuntu / Debian** | `x86_64` | **[Server.Command.Center_0.1.6_amd64.deb](https://github.com/docisit/server-command-center/releases/download/v0.1.6/Server.Command.Center_0.1.6_amd64.deb)** (41.9 MB) | `sudo apt install ./Server.Command.Center_0.1.6_amd64.deb` |
+| **CentOS / RHEL / Fedora** | `x86_64` | **[Server.Command.Center-0.1.6-1.x86_64.rpm](https://github.com/docisit/server-command-center/releases/download/v0.1.6/Server.Command.Center-0.1.6-1.x86_64.rpm)** (42 MB) | `sudo dnf install ./Server.Command.Center-0.1.6-1.x86_64.rpm` |
+| **Linux (Portable)** | `x86_64` | **[Server.Command.Center_0.1.6_amd64.AppImage](https://github.com/docisit/server-command-center/releases/download/v0.1.6/Server.Command.Center_0.1.6_amd64.AppImage)** (116 MB) | `chmod +x Server.Command.Center_0.1.6_amd64.AppImage` |
+| **Windows (10 / 11)** | `x64` | **[Server.Command.Center_0.1.6_x64-setup.exe](https://github.com/docisit/server-command-center/releases/download/v0.1.6/Server.Command.Center_0.1.6_x64-setup.exe)** (26.5 MB) • **[.msi](https://github.com/docisit/server-command-center/releases/download/v0.1.6/Server.Command.Center_0.1.6_x64_en-US.msi)** (28.5 MB) | Double-click installer (`More info -> Run anyway` if SmartScreen prompts) |
+| **macOS (Apple Silicon M1–M4)** | `aarch64` | **[Server.Command.Center_0.1.6_aarch64.dmg](https://github.com/docisit/server-command-center/releases/download/v0.1.6/Server.Command.Center_0.1.6_aarch64.dmg)** (27.1 MB) | Open `.dmg` and drag to Applications |
+| **macOS (Intel)** | `x86_64` | **[Server.Command.Center_0.1.6_x64.dmg](https://github.com/docisit/server-command-center/releases/download/v0.1.6/Server.Command.Center_0.1.6_amd64.AppImage)** (28.3 MB) | Open `.dmg` and drag to Applications |
 
 ---
 
@@ -154,8 +155,8 @@ os/
 playbooks/
 	Multi-step diagnostic & setup runbooks (tags, steps, do_not_flag)	<playbook_id>.json
 
-
-How to Contribute a Knowledge Card
+---
+### How to Contribute a Knowledge Card
 
 1. Add or update your .json card in the appropriate folder under engine/memory/knowledge/.
 2. Register the entry in engine/memory/knowledge/index.json.
@@ -163,12 +164,12 @@ How to Contribute a Knowledge Card
 python3 scripts/validate_knowledge.py
 Use code with caution.
 4. Open a Pull Request—GitHub Actions will automatically validate your JSON schema and related cross-references so every user benefits from the shared knowledge pool.
-
+---
 License
 
 Licensed under the GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later). See LICENSE for details.
 
-Note From the Developer
+## Note From the Developer
 
 Updates and upgrades are coming regularly, and your feedback directly helps improve Server Command Center. Anyone who wants to contribute to the codebase or knowledge pool is welcome! This is a tool built to help any System Admin, from novice to advanced, with everything needed to maintain their servers—and I use it on my own bare-metal infrastructure every day.
 Up Next: Adding LiveKit, WebRTC, and coturn management, deeper WordPress and Drupal workflows, and a refined UI layout. Thank you in advance for any tips, suggestions, or comments!
